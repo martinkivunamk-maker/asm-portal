@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Uganda · ASM Performance</title>
+<style>
+:root{--forest:#002E22;--lime:#D4E167;--white:#FFFFFF;--offwhite:#F4F2EC;--border:#DCDAD2;--midgray:#6E7370;--ink-soft:#3A4A44;--dv-2:#1F5A3F;--dv-3:#5E8A4E;--dv-4:#9DB65C}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Aptos','Aptos Display','Segoe UI',system-ui,sans-serif;background:var(--white);color:var(--forest);font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased}
+a{color:var(--forest);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+a:hover{text-decoration-color:var(--lime)}
+button{font-family:inherit}
+nav{background:var(--forest);color:var(--white);border-bottom:2px solid var(--lime);padding:0 48px;height:60px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.brand{font-weight:600;letter-spacing:.02em;font-size:15px;white-space:nowrap}
+.brand span{color:rgba(255,255,255,.55);font-weight:400;margin-left:10px}
+.navright{display:flex;align-items:center;gap:16px;font-size:14px;color:rgba(255,255,255,.7);min-width:0}
+.navright .who{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.btn{display:inline-block;border:0;border-radius:4px;padding:11px 20px;font-size:14px;font-weight:600;cursor:pointer;background:var(--forest);color:var(--white)}
+.btn:hover{background:var(--dv-2)}
+.btn.ghost{background:transparent;color:var(--white);border:.5px solid rgba(255,255,255,.4);padding:7px 14px;font-weight:500}
+.btn.ghost:hover{border-color:var(--lime)}
+.wrap{max-width:1280px;margin:0 auto;padding:56px 48px}
+.eyebrow{font-size:11px;color:var(--midgray);text-transform:uppercase;letter-spacing:.12em;margin-bottom:10px}
+h1{font-size:clamp(32px,4.4vw,52px);font-weight:600;letter-spacing:-.025em;line-height:1.08}
+h2{font-size:24px;font-weight:600;letter-spacing:-.01em;margin-bottom:6px}
+.sub{color:var(--ink-soft);margin-top:10px}
+.muted{color:var(--midgray);font-size:14px}
+/* login */
+.login{min-height:calc(100vh - 62px);display:flex;align-items:center;justify-content:center;padding:40px 24px}
+.loginbox{width:100%;max-width:400px}
+.loginbox h1{font-size:36px;margin-bottom:8px}
+label{display:block;font-size:13px;color:var(--ink-soft);margin:20px 0 6px}
+input,select{width:100%;font-family:inherit;font-size:16px;padding:12px 14px;border:.5px solid var(--border);border-radius:4px;background:var(--white);color:var(--forest);outline:none}
+input:focus,select:focus{border-color:var(--forest);box-shadow:0 0 0 1px var(--forest)}
+.loginbox .btn{width:100%;margin-top:24px;padding:14px}
+.err{margin-top:16px;font-size:14px;color:var(--forest);background:var(--offwhite);border-radius:4px;padding:10px 12px;display:none}
+.note{margin-top:28px;font-size:13px;color:var(--midgray)}
+/* hero */
+.hero{display:flex;justify-content:space-between;align-items:flex-end;gap:32px;flex-wrap:wrap;padding-bottom:32px;border-bottom:.5px solid var(--border)}
+.picker{min-width:240px;max-width:320px;flex:0 1 320px}
+.picker label{margin-top:0}
+/* stat grid */
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));border-bottom:.5px solid var(--border)}
+.stat{min-width:0;padding:28px 24px 28px 0}
+.stat+.stat{padding-left:24px;border-left:.5px solid var(--border)}
+.stat-value{font-size:clamp(28px,3.2vw,40px);font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums;letter-spacing:-.02em;line-height:1.1}
+.stat-value small{font-size:.45em;font-weight:500;color:var(--midgray);letter-spacing:0;margin-left:6px}
+.stat-label{font-size:13px;color:var(--midgray);margin-top:8px}
+.bar{height:4px;background:var(--offwhite);border-radius:2px;margin-top:12px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--forest)}
+/* sections */
+section.block{padding:48px 0 0}
+.block-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+/* table */
+.tbl{width:100%;border-collapse:separate;border-spacing:0;border:.5px solid var(--border);border-radius:6px;overflow:hidden;font-size:15px}
+.tbl th{background:var(--forest);color:var(--white);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.06em;text-align:left;padding:12px 16px;white-space:nowrap}
+.tbl td{padding:12px 16px;border-top:.5px solid var(--border);vertical-align:middle}
+.tbl .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tbl tr.group td{background:var(--offwhite);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--ink-soft)}
+.tbl tr.total td{background:var(--offwhite);font-weight:600}
+.tbl tr.click{cursor:pointer}
+.tbl tr.click:hover td{background:var(--offwhite)}
+.tblwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.ach{display:flex;align-items:center;gap:10px;justify-content:flex-end}
+.ach .bar{width:70px;margin:0;flex:0 0 70px}
+.tag{display:inline-block;font-size:12px;border:.5px solid var(--border);border-radius:20px;padding:2px 10px;white-space:nowrap;color:var(--ink-soft)}
+.tag.on{background:var(--forest);color:var(--white);border-color:var(--forest)}
+/* pills */
+.pills{display:flex;gap:8px;flex-wrap:wrap}
+.pill{border:.5px solid var(--border);background:var(--white);color:var(--forest);border-radius:20px;padding:6px 14px;font-size:13px;cursor:pointer;white-space:nowrap}
+.pill.on{background:var(--forest);color:var(--lime);border-color:var(--forest)}
+/* chart */
+.chart{display:flex;align-items:flex-end;gap:4px;height:180px;border-bottom:.5px solid var(--border);padding-top:22px}
+.col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}
+.col b{font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;margin-bottom:4px;white-space:nowrap}
+.col i{display:block;width:100%;max-width:34px;background:var(--forest);border-radius:2px 2px 0 0}
+.col.last i{background:var(--lime);box-shadow:inset 0 0 0 .5px var(--forest)}
+.xlab{display:flex;gap:4px;margin-top:6px}
+.xlab span{flex:1;text-align:center;font-size:11px;color:var(--midgray);min-width:0;overflow:hidden}
+.two{display:grid;grid-template-columns:2fr 1fr;gap:48px}
+.hbar{display:grid;grid-template-columns:90px 1fr 56px;gap:12px;align-items:center;padding:10px 0;border-bottom:.5px solid var(--border);font-size:14px}
+.hbar .bar{margin:0}
+.hbar .num{text-align:right;font-variant-numeric:tabular-nums}
+.comment{margin-top:32px;padding:20px 24px;background:var(--offwhite);border-radius:8px;color:var(--ink-soft)}
+.comment b{color:var(--forest)}
+.empty{padding:28px;text-align:center;color:var(--midgray);border:.5px dashed var(--border);border-radius:8px}
+footer{background:var(--forest);color:rgba(255,255,255,.7);margin-top:72px}
+footer .wrap{padding:36px 48px;display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap;font-size:13px}
+footer .legal{color:rgba(255,255,255,.55)}
+.hide{display:none!important}
+.loading{color:var(--midgray);font-size:14px;margin-top:16px}
+@media (max-width:900px){
+  nav{padding:0 20px}.brand span{display:none}
+  .wrap{padding:32px 20px}
+  .two{grid-template-columns:1fr;gap:32px}
+  .stat{padding:20px 16px 20px 0}.stat+.stat{padding-left:16px}
+  .stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stat:nth-child(3){border-left:0;padding-left:0}
+  .stat:nth-child(n+3){border-top:.5px solid var(--border)}
+  .tbl{font-size:14px}.tbl th,.tbl td{padding:10px 12px}
+  .ach .bar{display:none}
+  .hm{display:none}
+  .navright .who{display:none}
+  footer .wrap{padding:28px 20px}
+}
+</style>
+</head>
+<body>
+<nav>
+  <div class="brand">UGANDA<span>ASM performance</span></div>
+  <div class="navright hide" id="navUser"><span class="who" id="whoName"></span><button class="btn ghost" id="btnOut">Sign out</button></div>
+</nav>
+
+<div class="login" id="loginView">
+  <form class="loginbox" id="loginForm" autocomplete="on">
+    <div class="eyebrow">Retail and milestone performance</div>
+    <h1>Sign in</h1>
+    <p class="muted">Use the username and password shared with you by Sales Operations.</p>
+    <label for="u">Username</label>
+    <input id="u" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+    <label for="p">Password</label>
+    <input id="p" name="password" type="password" autocomplete="current-password" required>
+    <button class="btn" type="submit" id="btnIn">Sign in</button>
+    <div class="err" id="err"></div>
+    <p class="note">Your figures are locked to your login. Please do not share your password; ask Sales Operations if you need a new one.</p>
+  </form>
+</div>
+
+<main id="app" class="hide">
+  <div class="wrap">
+    <div class="hero">
+      <div>
+        <div class="eyebrow" id="heroEyebrow"></div>
+        <h1 id="heroTitle"></h1>
+        <p class="sub" id="heroSub"></p>
+      </div>
+      <div class="picker hide" id="pickerWrap">
+        <label for="picker">View</label>
+        <select id="picker"></select>
+      </div>
+    </div>
+
+    <div class="stat-grid" id="stats"></div>
+
+    <section class="block hide" id="teamBlock">
+      <div class="block-head"><div><h2 id="teamTitle">Territories</h2><p class="muted">Tap a territory to open it.</p></div></div>
+      <div class="tblwrap"><table class="tbl" id="teamTbl"></table></div>
+    </section>
+
+    <section class="block">
+      <div class="block-head"><div><h2>Milestone KPIs</h2><p class="muted" id="kpiNote"></p></div></div>
+      <div class="tblwrap"><table class="tbl" id="kpiTbl"></table></div>
+      <div id="commentBox"></div>
+    </section>
+
+    <section class="block">
+      <div class="two">
+        <div>
+          <div class="block-head"><div><h2>Daily retail sales</h2><p class="muted" id="dailyNote"></p></div></div>
+          <div id="daily"></div>
+        </div>
+        <div>
+          <div class="block-head"><div><h2>Brand mix</h2><p class="muted">Retail sales this month</p></div></div>
+          <div id="brands"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block">
+      <div class="block-head">
+        <div><h2>Shops</h2><p class="muted" id="shopNote"></p></div>
+        <div class="pills" id="shopPills"></div>
+      </div>
+      <div class="tblwrap"><table class="tbl" id="shopTbl"></table></div>
+    </section>
+  </div>
+  <footer><div class="wrap"><div>Uganda · Sales Operations</div><div class="legal" id="footNote"></div></div></footer>
+</main>
+
+<script>
+/* ASM portal: workbook reader, login builder and encryption.
+   Shared by admin.html (build) and test scripts. Needs XLSX (SheetJS) and Web Crypto. */
+var PortalCore = (function () {
+  var ITER = 250000;
+  var ID_PREFIX = 'asm-portal:';
+
+  function up(v) { return (v == null ? '' : String(v)).trim().toUpperCase(); }
+  function num(v) { return (typeof v === 'number' && isFinite(v)) ? v : (v === 'n/a' ? null : (v == null || v === '' ? 0 : (isFinite(+v) ? +v : 0))); }
+  function rows(wb, name) {
+    var ws = wb.Sheets[name];
+    if (!ws) return null;
+    if (!ws['!ref']) return [];
+    var rg = XLSX.utils.decode_range(ws['!ref']); rg.s.r = 0; rg.s.c = 0; // always index from A1
+    return XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null, range: XLSX.utils.encode_range(rg) });
+  }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function isoDate(v) {
+    if (v == null || v === '') return null;
+    if (v instanceof Date && !isNaN(v)) return v.getFullYear() + '-' + pad(v.getMonth() + 1) + '-' + pad(v.getDate());
+    if (typeof v === 'number' && v > 20000 && v < 80000) {
+      var d = XLSX.SSF.parse_date_code(v);
+      return d.y + '-' + pad(d.m) + '-' + pad(d.d);
+    }
+    var s = String(v).trim(), m;
+    if ((m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) return m[1] + '-' + pad(+m[2]) + '-' + pad(+m[3]);
+    if ((m = s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})/))) return m[3] + '-' + pad(+m[2]) + '-' + pad(+m[1]);
+    return null;
+  }
+
+  /* ---------- Read the workbook ---------- */
+  function readWorkbook(wb) {
+    var warnings = [];
+    var need = ['Milestone', 'Mapping', 'Settings'];
+    need.forEach(function (n) { if (!wb.Sheets[n]) throw new Error('This file has no "' + n + '" tab. Upload the Sales Milestone workbook.'); });
+
+    // Settings: label in column B, value in column C
+    var S = {};
+    (rows(wb, 'Settings') || []).forEach(function (r) { if (r && r[1] != null && !(String(r[1]).trim() in S)) S[String(r[1]).trim()] = r[2]; });
+    function sv(label, dflt) { for (var k in S) if (k.indexOf(label) === 0) return S[k]; return dflt; }
+    var settings = {
+      month: sv('Report month label', ''),
+      weights: {
+        full: { rs: num(sv('Retail sales', 0.1)), as: num(sv('Active shops', 0.15)), ps: num(sv('Productive shops', 0.2)), fs: num(sv('Foot soldier sales', 0.1)), atl: num(sv('Active TL', 0.1)), ptl: num(sv('Productive TL', 0.1)), pfs: num(sv('Productive FS', 0.15)), aged: num(sv('Aged stock', 0.1)) }
+      },
+      th: { activeShop: num(sv('Active shop: minimum sales', 2)), prodShop: num(sv('Productive shop: minimum sales', 10)), activeTL: num(sv('Active TL: minimum', 10)), prodTL: num(sv('Productive TL: minimum', 50)), prodFS: num(sv('Productive FS: minimum', 10)) },
+      agedTarget: num(sv('Aged stock target', 0.2)),
+      agedDays: num(sv('A device is aged after', 15)),
+      stockAsAt: isoDate(sv('Stock as at', null))
+    };
+    // Retail only weights appear after the "RETAIL ONLY" heading, same labels again
+    var ro = { rs: 0.2, as: 0.35, ps: 0.45 }, seen = false;
+    (rows(wb, 'Settings') || []).forEach(function (r) {
+      if (!r || r[1] == null) return;
+      var l = String(r[1]);
+      if (l.indexOf('RETAIL ONLY') === 0) { seen = true; return; }
+      if (!seen) return;
+      if (l.indexOf('Retail sales') === 0) ro.rs = num(r[2]);
+      if (l.indexOf('Active shops') === 0) ro.as = num(r[2]);
+      if (l.indexOf('Productive shops') === 0) ro.ps = num(r[2]);
+    });
+    settings.weights.retail = ro;
+
+    // Mapping
+    var map = [];
+    (rows(wb, 'Mapping') || []).slice(1).forEach(function (r) {
+      if (!r || !r[1]) return;
+      map.push({ region: up(r[0]), territory: up(r[1]), asm: up(r[2]), rm: up(r[3]), model: String(r[4] || 'Full').trim() });
+    });
+    if (!map.length) throw new Error('The Mapping tab is empty.');
+    var regions = {};
+    map.forEach(function (m) { regions[m.region] = regions[m.region] || m.rm; });
+
+    // Aged stock units per territory (G stock in trade, H aged units)
+    var aged = {};
+    (rows(wb, 'Aged_Stock') || []).slice(3).forEach(function (r) {
+      if (r && r[1]) aged[up(r[1])] = { stock: num(r[6]), units: num(r[7]) };
+    });
+
+    // Milestone rows
+    var M = rows(wb, 'Milestone'), units = [];
+    var terrSet = {}; map.forEach(function (m) { terrSet[m.territory] = m; });
+    for (var i = 3; i < M.length; i++) {
+      var r = M[i];
+      if (!r || !r[0]) { if (units.length) break; else continue; }
+      var name = up(r[0]);
+      var kind = name === 'UGANDA' ? 'country' : (regions[name] !== undefined && !terrSet[name] ? 'region' : (terrSet[name] ? 'territory' : null));
+      if (!kind) continue;
+      var model = String(r[33] || (terrSet[name] ? terrSet[name].model : 'Full') || 'Full');
+      var retailOnly = model.slice(0, 6).toLowerCase() === 'retail';
+      function k(c) { return { t: num(r[c]), a: num(r[c + 1]), s: num(r[c + 2]) }; }
+      var u = {
+        key: kind + ':' + name, kind: kind, name: name, manager: up(r[1]),
+        region: kind === 'territory' ? terrSet[name].region : (kind === 'region' ? name : ''),
+        model: retailOnly ? 'Retail only' : 'Full',
+        kpi: { rs: k(2), as: k(5), ps: k(8) },
+        overall: num(r[26]) || 0,
+        comment: r[27] ? String(r[27]) : ''
+      };
+      if (!retailOnly) {
+        u.kpi.fs = k(11); u.kpi.atl = k(14); u.kpi.ptl = k(17); u.kpi.pfs = k(20); u.kpi.aged = k(23); if (r[24] === '' || r[24] == null) u.kpi.aged.a = null;
+        if (kind === 'territory' && aged[name]) { u.kpi.aged.stock = aged[name].stock; u.kpi.aged.units = aged[name].units; }
+      }
+      units.push(u);
+    }
+    if (!units.length) throw new Error('No territory rows found on the Milestone tab.');
+    // region and country stock totals
+    units.forEach(function (u) {
+      if (u.kind === 'territory' || !u.kpi.aged) return;
+      var st = 0, au = 0;
+      units.forEach(function (t) {
+        if (t.kind === 'territory' && t.kpi.aged && t.kpi.aged.stock != null && (u.kind === 'country' || t.region === u.name)) { st += t.kpi.aged.stock; au += t.kpi.aged.units; }
+      });
+      u.kpi.aged.stock = st; u.kpi.aged.units = au;
+    });
+
+    // Retail detail from Retail_Data (A:M raw, P = mapped territory)
+    var R = rows(wb, 'Retail_Data') || [], seenImei = {}, retail = {}, retailRows = 0, dup = 0, unmapped = 0;
+    for (var j = 1; j < R.length; j++) {
+      var x = R[j];
+      if (!x || x[0] == null || x[0] === '') continue;
+      retailRows++;
+      var imei = String(x[0]).trim();
+      if (seenImei[imei]) { dup++; continue; }
+      seenImei[imei] = 1;
+      var terr = up(x[15]) || up(x[9]);
+      if (!terrSet[terr]) { unmapped++; continue; }
+      var T = retail[terr] || (retail[terr] = { shops: {}, daily: {}, brands: {}, total: 0 });
+      T.total++;
+      var shop = String(x[2] == null ? '(no shop name)' : x[2]).trim() || '(no shop name)';
+      var sk = shop.toUpperCase();
+      var sh = T.shops[sk] || (T.shops[sk] = { shop: shop, dealer: x[1] ? String(x[1]).trim() : '', n: 0 });
+      sh.n++;
+      var d = isoDate(x[5]) || isoDate(x[4]);
+      if (d) T.daily[d] = (T.daily[d] || 0) + 1;
+      var b = up(x[6]) || 'OTHER';
+      T.brands[b] = (T.brands[b] || 0) + 1;
+    }
+    // compact
+    Object.keys(retail).forEach(function (t) {
+      var T = retail[t];
+      T.shops = Object.keys(T.shops).map(function (k) { var s = T.shops[k]; return [s.shop, s.dealer, s.n]; }).sort(function (a, b) { return b[2] - a[2]; });
+      T.daily = Object.keys(T.daily).sort().map(function (d) { return [d, T.daily[d]]; });
+      T.brands = Object.keys(T.brands).map(function (b) { return [b, T.brands[b]]; }).sort(function (a, b) { return b[1] - a[1]; });
+    });
+
+    // Checks
+    var totalMs = 0;
+    units.forEach(function (u) { if (u.kind === 'territory') totalMs += u.kpi.rs.a || 0; });
+    var uniqueMapped = 0; Object.keys(retail).forEach(function (t) { uniqueMapped += retail[t].total; });
+    if (retailRows > 0 && totalMs === 0) warnings.push('Retail_Data has ' + retailRows + ' rows but the Milestone shows 0 retail sales. Open the file in Excel, let it calculate, save, then upload again.');
+    else if (uniqueMapped !== totalMs) warnings.push('Retail sales on the Milestone (' + totalMs + ') differ from the shop detail (' + uniqueMapped + '). Usually rows beyond row 6,001 or an unsaved recalculation. Check the Checks tab.');
+    if (unmapped) warnings.push(unmapped + ' retail sales have a territory that is not on the Mapping tab, so they are not shown.');
+    if (retailRows === 0) warnings.push('Retail_Data is empty, so shop and daily detail will be blank. KPIs from the Milestone tab are still published.');
+
+    return { settings: settings, map: map, regions: regions, units: units, retail: retail,
+      stats: { retailRows: retailRows, dup: dup, unmapped: unmapped, territories: map.length, milestoneRetail: totalMs }, warnings: warnings };
+  }
+
+  /* ---------- Logins ---------- */
+  function slugName(n) {
+    var p = String(n || '').toLowerCase().replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(Boolean);
+    if (!p.length) return 'user';
+    return p.length === 1 ? p[0] : p[0] + '.' + p[p.length - 1];
+  }
+  // Returns [{username, name, role, scopes, label}] from Mapping plus extra logins
+  function buildLogins(model, extras) {
+    var byName = {}, out = [];
+    function add(name, role, scope) {
+      var key = role + '|' + name;
+      if (!byName[key]) { byName[key] = { name: name, role: role, scopes: [] }; out.push(byName[key]); }
+      if (byName[key].scopes.indexOf(scope) < 0) byName[key].scopes.push(scope);
+    }
+    model.map.forEach(function (m) { if (m.asm) add(m.asm, 'ASM', m.territory); });
+    Object.keys(model.regions).forEach(function (r) { if (model.regions[r]) add(model.regions[r], 'RM', r); });
+    var used = {};
+    out.forEach(function (l) {
+      var base = slugName(l.name) + (l.role === 'RM' ? '.rm' : ''), u = base, i = 2;
+      while (used[u]) u = base + i++;
+      used[u] = 1; l.username = u;
+    });
+    (extras || []).forEach(function (e) {
+      if (!e.username) return;
+      var u = e.username.toLowerCase().trim();
+      if (used[u]) return; used[u] = 1;
+      out.push({ username: u, name: up(e.name || e.username), role: 'ALL', scopes: ['UGANDA'], extra: true });
+    });
+    out.forEach(function (l) { l.label = l.role === 'ALL' ? 'All Uganda' : l.scopes.join(', '); });
+    return out;
+  }
+
+  function payloadFor(model, login, builtAt) {
+    var units = model.units.filter(function (u) {
+      if (login.role === 'ALL') return true;
+      if (login.role === 'RM') return (u.kind === 'region' && login.scopes.indexOf(u.name) >= 0) || (u.kind === 'territory' && login.scopes.indexOf(u.region) >= 0);
+      return u.kind === 'territory' && login.scopes.indexOf(u.name) >= 0;
+    });
+    var retail = {};
+    units.forEach(function (u) { if (u.kind === 'territory' && model.retail[u.name]) retail[u.name] = model.retail[u.name]; });
+    return { v: 1, user: { name: login.name, role: login.role, label: login.label },
+      month: model.settings.month, builtAt: builtAt, stockAsAt: model.settings.stockAsAt,
+      weights: model.settings.weights, th: model.settings.th, agedTarget: model.settings.agedTarget, agedDays: model.settings.agedDays,
+      units: units, retail: retail };
+  }
+
+  /* ---------- Crypto ---------- */
+  var enc = new TextEncoder();
+  function b64(buf) { var s = '', b = new Uint8Array(buf); for (var i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); }
+  function unb64(s) { var bin = atob(s), b = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i); return b; }
+  function hex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }
+  function loginId(username) {
+    return crypto.subtle.digest('SHA-256', enc.encode(ID_PREFIX + String(username).toLowerCase().trim())).then(hex);
+  }
+  function deriveKey(password, salt, iter) {
+    return crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']).then(function (base) {
+      return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: salt, iterations: iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    });
+  }
+  async function encryptFor(username, password, obj) {
+    var salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+    var key = await deriveKey(password, salt, ITER);
+    var ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, enc.encode(JSON.stringify(obj)));
+    return { id: await loginId(username), entry: { s: b64(salt), i: b64(iv), c: b64(ct) } };
+  }
+  async function decryptEntry(data, username, password) {
+    var id = await loginId(username), e = data.entries[id];
+    if (!e) return null;
+    var key = await deriveKey(password, unb64(e.s), data.iter || ITER);
+    try {
+      var pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(e.i) }, key, unb64(e.c));
+      return JSON.parse(new TextDecoder().decode(pt));
+    } catch (err) { return null; }
+  }
+  function genPassword() {
+    var a = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint32Array(10)), s = '';
+    for (var i = 0; i < 10; i++) s += a[r[i] % a.length];
+    return s;
+  }
+  async function buildDataFile(model, logins, passwords, onProgress) {
+    var builtAt = new Date().toISOString(), entries = {}, n = 0;
+    for (var i = 0; i < logins.length; i++) {
+      var l = logins[i], pw = passwords[l.username];
+      if (!pw) continue;
+      var r = await encryptFor(l.username, pw, payloadFor(model, l, builtAt));
+      entries[r.id] = r.entry; n++;
+      if (onProgress) onProgress(i + 1, logins.length);
+    }
+    return { v: 1, iter: ITER, builtAt: builtAt, entries: entries };
+  }
+
+  return { readWorkbook: readWorkbook, buildLogins: buildLogins, payloadFor: payloadFor, buildDataFile: buildDataFile,
+    decryptEntry: decryptEntry, genPassword: genPassword, ITER: ITER };
+})();
+if (typeof module !== 'undefined') module.exports = PortalCore;
+
+</script>
+<script>
+(function () {
+  var DATA_URL = 'data.json';
+  var $ = function (id) { return document.getElementById(id); };
+  var P = null, current = null, shopFilter = 'all';
+  var KPI = [
+    ['rs', 'Retail sales', 'retail'], ['as', 'Active shops', 'retail'], ['ps', 'Productive shops', 'retail'],
+    ['fs', 'Foot soldier sales', 'fs'], ['atl', 'Active team leaders', 'fs'], ['ptl', 'Productive team leaders', 'fs'], ['pfs', 'Productive foot soldiers', 'fs'],
+    ['aged', 'Aged stock', 'stock']
+  ];
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fmt(n) { return n == null ? '–' : Math.round(n).toLocaleString('en-US'); }
+  function pct(x, d) { return x == null || !isFinite(x) ? '–' : (x * 100).toFixed(d == null ? 0 : d) + '%'; }
+  function title(s) { return String(s || '').toLowerCase().replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); }); }
+  function niceDate(iso) { if (!iso) return ''; var d = new Date(iso.length > 10 ? iso : iso + 'T00:00:00'); return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); }
+  function niceDT(iso) { var d = new Date(iso); return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ', ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); }
+  function bar(x) { var w = Math.max(0, Math.min(1, x || 0)) * 100; return '<div class="bar"><i style="width:' + w.toFixed(1) + '%"></i></div>'; }
+  function ratio(k) { return k && k.t ? k.a / k.t : null; }
+
+  /* ---------- sign in ---------- */
+  try { var last = localStorage.getItem('asmPortalUser'); if (last) $('u').value = last; } catch (e) {}
+  $('loginForm').addEventListener('submit', async function (ev) {
+    ev.preventDefault();
+    var u = $('u').value.trim().toLowerCase(), p = $('p').value;
+    $('err').style.display = 'none';
+    $('btnIn').disabled = true; $('btnIn').textContent = 'Checking…';
+    try {
+      var res = await fetch(DATA_URL + '?t=' + Date.now(), { cache: 'no-store' });
+      if (!res.ok) throw new Error('nodata');
+      var data = await res.json();
+      var payload = await PortalCore.decryptEntry(data, u, p);
+      if (!payload) { showErr('That username and password do not match. Check for typing errors, then try again.'); return; }
+      try { localStorage.setItem('asmPortalUser', u); } catch (e) {}
+      $('p').value = '';
+      start(payload);
+    } catch (e) {
+      showErr(e.message === 'nodata' ? 'The performance data has not been published yet. Please try again later.' : 'Could not load the data. Check your internet connection and try again.');
+    } finally { $('btnIn').disabled = false; $('btnIn').textContent = 'Sign in'; }
+  });
+  function showErr(m) { $('err').textContent = m; $('err').style.display = 'block'; }
+  $('btnOut').addEventListener('click', function () { P = null; current = null; $('app').classList.add('hide'); $('navUser').classList.add('hide'); $('loginView').classList.remove('hide'); window.scrollTo(0, 0); });
+
+  /* ---------- app ---------- */
+  function start(payload) {
+    P = payload;
+    $('loginView').classList.add('hide'); $('app').classList.remove('hide'); $('navUser').classList.remove('hide');
+    $('whoName').textContent = title(P.user.name);
+    $('footNote').textContent = 'Data published ' + niceDT(P.builtAt) + (P.stockAsAt ? ' · stock as at ' + niceDate(P.stockAsAt) : '');
+    var opts = P.units.slice();
+    if (opts.length > 1) {
+      $('pickerWrap').classList.remove('hide');
+      $('picker').innerHTML = opts.map(function (u) {
+        var lab = u.kind === 'country' ? 'Uganda (all regions)' : u.kind === 'region' ? title(u.name) + ' region' : '  ' + title(u.name);
+        return '<option value="' + esc(u.key) + '">' + esc(lab) + '</option>';
+      }).join('');
+      $('picker').onchange = function () { show(this.value); };
+    } else $('pickerWrap').classList.add('hide');
+    show(opts[0].key);
+  }
+
+  function unitByKey(k) { for (var i = 0; i < P.units.length; i++) if (P.units[i].key === k) return P.units[i]; return null; }
+  function territoriesOf(u) {
+    if (u.kind === 'territory') return [u];
+    return P.units.filter(function (t) { return t.kind === 'territory' && (u.kind === 'country' || t.region === u.name); });
+  }
+  function retailOf(u) {
+    var shops = [], daily = {}, brands = {};
+    territoriesOf(u).forEach(function (t) {
+      var r = P.retail[t.name]; if (!r) return;
+      r.shops.forEach(function (s) { shops.push({ shop: s[0], dealer: s[1], n: s[2], terr: t.name }); });
+      r.daily.forEach(function (d) { daily[d[0]] = (daily[d[0]] || 0) + d[1]; });
+      r.brands.forEach(function (b) { brands[b[0]] = (brands[b[0]] || 0) + b[1]; });
+    });
+    shops.sort(function (a, b) { return b.n - a.n; });
+    return { shops: shops, daily: Object.keys(daily).sort().map(function (d) { return [d, daily[d]]; }),
+      brands: Object.keys(brands).map(function (b) { return [b, brands[b]]; }).sort(function (a, b) { return b[1] - a[1]; }) };
+  }
+
+  function show(key) {
+    current = unitByKey(key); if (!current) return;
+    if ($('picker').value !== key) $('picker').value = key;
+    var u = current, retailOnly = u.model === 'Retail only';
+    var W = retailOnly ? P.weights.retail : P.weights.full;
+    $('heroEyebrow').textContent = (P.month ? P.month + ' ' : '') + 'month to date' + (u.kind === 'territory' ? ' · ' + title(u.region) + ' region' : '');
+    $('heroTitle').textContent = u.kind === 'country' ? 'Uganda' : title(u.name) + (u.kind === 'region' ? ' region' : '');
+    $('heroSub').textContent = (u.kind === 'territory' ? 'ASM: ' : u.kind === 'region' ? 'RM: ' : 'Country lead: ') + title(u.manager) + (retailOnly ? ' · retail only territory' : '');
+
+    // stat grid
+    var k = u.kpi;
+    var stats = [
+      ['Overall milestone score', pct(u.overall, 1), null, u.overall],
+      ['Retail sales', fmt(k.rs.a), 'of ' + fmt(k.rs.t), ratio(k.rs)],
+      ['Active shops (' + P.th.activeShop + '+ sales)', fmt(k.as.a), 'of ' + fmt(k.as.t), ratio(k.as)],
+      ['Productive shops (' + P.th.prodShop + '+ sales)', fmt(k.ps.a), 'of ' + fmt(k.ps.t), ratio(k.ps)]
+    ];
+    $('stats').innerHTML = stats.map(function (s) {
+      return '<div class="stat"><div class="stat-value">' + s[1] + (s[2] ? '<small>' + s[2] + '</small>' : '') + '</div><div class="stat-label">' + esc(s[0]) + (s[3] != null && s[2] ? ' · ' + pct(s[3]) + ' achieved' : '') + '</div>' + bar(s[3]) + '</div>';
+    }).join('');
+
+    // team table for RM and country views
+    if (u.kind !== 'territory') {
+      $('teamBlock').classList.remove('hide');
+      var list = u.kind === 'country' ? P.units.filter(function (x) { return x.kind === 'region'; }) : territoriesOf(u);
+      list = list.slice().sort(function (a, b) { return b.overall - a.overall; });
+      $('teamTitle').textContent = u.kind === 'country' ? 'Regions' : 'Territories in ' + title(u.name);
+      $('teamTbl').innerHTML = '<thead><tr><th>' + (u.kind === 'country' ? 'Region' : 'Territory') + '</th><th>' + (u.kind === 'country' ? 'RM' : 'ASM') + '</th><th class="num">Retail sales</th><th class="num">Active shops</th><th class="num">Productive shops</th><th class="num">Overall</th></tr></thead><tbody>' +
+        list.map(function (t) {
+          return '<tr class="click" data-k="' + esc(t.key) + '"><td><b>' + esc(title(t.name)) + '</b>' + (t.model === 'Retail only' ? ' <span class="tag">Retail only</span>' : '') + '</td><td>' + esc(title(t.manager)) + '</td>' +
+            '<td class="num">' + fmt(t.kpi.rs.a) + ' / ' + fmt(t.kpi.rs.t) + '</td><td class="num">' + fmt(t.kpi.as.a) + ' / ' + fmt(t.kpi.as.t) + '</td><td class="num">' + fmt(t.kpi.ps.a) + ' / ' + fmt(t.kpi.ps.t) + '</td><td class="num"><b>' + pct(t.overall, 1) + '</b></td></tr>';
+        }).join('') + '</tbody>';
+      Array.prototype.forEach.call($('teamTbl').querySelectorAll('tr.click'), function (tr) { tr.onclick = function () { show(tr.getAttribute('data-k')); window.scrollTo({ top: 0, behavior: 'smooth' }); }; });
+    } else $('teamBlock').classList.add('hide');
+
+    // KPI table
+    var groups = { retail: 'Retail model', fs: 'Foot soldier model', stock: 'Stock management' }, html = '', lastG = '';
+    html += '<thead><tr><th>KPI</th><th class="num hm">Weight</th><th class="num">Target</th><th class="num">Actual</th><th class="num">Achieved</th><th class="num">Score</th></tr></thead><tbody>';
+    KPI.forEach(function (d) {
+      var x = k[d[0]]; if (!x) return;
+      if (d[2] !== lastG) { html += '<tr class="group"><td colspan="6">' + groups[d[2]] + '</td></tr>'; lastG = d[2]; }
+      var w = W[d[0]] || 0;
+      if (d[0] === 'aged') {
+        var ex = (x.stock != null && x.stock > 0) ? '<div class="muted">' + fmt(x.units) + ' of ' + fmt(x.stock) + ' devices older than ' + P.agedDays + ' days</div>' : '';
+        html += '<tr><td>Aged stock share' + ex + '</td><td class="num hm">' + pct(w) + '</td><td class="num">' + pct(x.t) + ' or less</td><td class="num">' + (x.a === '' || x.a == null ? '–' : pct(x.a)) + '</td><td class="num">' + (x.a == null ? 'No stock data' : x.a <= x.t ? 'Within target' : 'Above target') + '</td><td class="num"><b>' + pct(x.s, 1) + '</b> <span class="muted">of ' + pct(w) + '</span></td></tr>';
+      } else {
+        var r = ratio(x);
+        html += '<tr><td>' + d[1] + '</td><td class="num hm">' + pct(w) + '</td><td class="num">' + fmt(x.t) + '</td><td class="num">' + fmt(x.a) + '</td><td class="num"><div class="ach">' + bar(r) + '<span>' + pct(r) + '</span></div></td><td class="num"><b>' + pct(x.s, 1) + '</b> <span class="muted">of ' + pct(w) + '</span></td></tr>';
+      }
+    });
+    html += '<tr class="total"><td>Overall milestone</td><td class="num hm">100%</td><td></td><td></td><td></td><td class="num">' + pct(u.overall, 1) + '</td></tr></tbody>';
+    $('kpiTbl').innerHTML = html;
+    $('kpiNote').textContent = 'Score is each KPI’s achievement times its weight. Active shop: ' + P.th.activeShop + '+ sales. Productive shop: ' + P.th.prodShop + '+ sales.';
+    $('commentBox').innerHTML = u.comment ? '<div class="comment"><b>Comment from Sales Operations:</b> ' + esc(u.comment) + '</div>' : '';
+
+    // retail detail
+    var R = retailOf(u);
+    drawDaily(R.daily);
+    drawBrands(R.brands);
+    drawShops(R.shops, u.kind !== 'territory');
+  }
+
+  function drawDaily(daily) {
+    if (!daily.length) { $('daily').innerHTML = '<div class="empty">No daily retail sales in this upload.</div>'; $('dailyNote').textContent = ''; return; }
+    var max = Math.max.apply(null, daily.map(function (d) { return d[1]; })), tot = daily.reduce(function (s, d) { return s + d[1]; }, 0);
+    var showVal = daily.length <= 20;
+    $('dailyNote').textContent = fmt(tot) + ' sales over ' + daily.length + ' selling days · average ' + (tot / daily.length).toFixed(1) + ' a day';
+    $('daily').innerHTML = '<div class="chart">' + daily.map(function (d, i) {
+      return '<div class="col' + (i === daily.length - 1 ? ' last' : '') + '" title="' + esc(niceDate(d[0])) + ': ' + d[1] + '">' + (showVal || i === daily.length - 1 ? '<b>' + d[1] + '</b>' : '') + '<i style="height:' + Math.max(2, d[1] / max * 100 * 0.82).toFixed(1) + '%"></i></div>';
+    }).join('') + '</div><div class="xlab">' + daily.map(function (d, i) {
+      var day = +d[0].slice(8, 10); var step = daily.length > 16 ? 3 : 1;
+      return '<span>' + ((i % step === 0 || i === daily.length - 1) ? day : '') + '</span>';
+    }).join('') + '</div><p class="muted" style="margin-top:8px">Day of month. The highlighted bar is the latest day in the data.</p>';
+  }
+  function drawBrands(brands) {
+    if (!brands.length) { $('brands').innerHTML = '<div class="empty">No retail sales yet.</div>'; return; }
+    var tot = brands.reduce(function (s, b) { return s + b[1]; }, 0);
+    $('brands').innerHTML = brands.slice(0, 6).map(function (b) {
+      return '<div class="hbar"><span>' + esc(title(b[0])) + '</span>' + bar(b[1] / tot) + '<span class="num">' + pct(b[1] / tot) + '</span></div>';
+    }).join('');
+  }
+  function drawShops(shops, showTerr) {
+    var A = P.th.activeShop, Pr = P.th.prodShop;
+    var prod = shops.filter(function (s) { return s.n >= Pr; }), act = shops.filter(function (s) { return s.n >= A && s.n < Pr; });
+    var near = shops.filter(function (s) { return s.n >= Math.max(A, Pr - 5) && s.n < Pr; }), one = shops.filter(function (s) { return s.n < A; });
+    var F = {
+      all: ['All shops', shops], prod: ['Productive', prod], act: ['Active only', act],
+      near: ['Close to productive', near], one: ['Below active', one]
+    };
+    if (!F[shopFilter]) shopFilter = 'all';
+    $('shopPills').innerHTML = Object.keys(F).map(function (k) { return '<button class="pill' + (k === shopFilter ? ' on' : '') + '" data-f="' + k + '">' + F[k][0] + ' · ' + F[k][1].length + '</button>'; }).join('');
+    Array.prototype.forEach.call($('shopPills').querySelectorAll('.pill'), function (b) { b.onclick = function () { shopFilter = b.getAttribute('data-f'); drawShops(shops, showTerr); }; });
+    $('shopNote').textContent = shops.length ? shops.length + ' shops sold this month: ' + prod.length + ' productive, ' + (prod.length + act.length) + ' active in total.' : '';
+    var list = F[shopFilter][1];
+    if (!shops.length) { $('shopTbl').innerHTML = '<tbody><tr><td><div class="empty" style="border:0">No shop sales in this upload yet.</div></td></tr></tbody>'; return; }
+    if (!list.length) { $('shopTbl').innerHTML = '<tbody><tr><td><div class="empty" style="border:0">No shops in this group.</div></td></tr></tbody>'; return; }
+    $('shopTbl').innerHTML = '<thead><tr><th>Shop</th>' + (showTerr ? '<th class="hm">Territory</th>' : '') + '<th class="hm">Dealer</th><th class="num">Sales</th><th class="hm">Status</th><th class="num">Next step</th></tr></thead><tbody>' +
+      list.map(function (s) {
+        var st = s.n >= Pr ? '<span class="tag on">Productive</span>' : s.n >= A ? '<span class="tag">Active</span>' : '<span class="tag">Below active</span>';
+        var nx = s.n >= Pr ? '–' : s.n >= A ? (Pr - s.n) + ' more to productive' : (A - s.n) + ' more to active';
+        return '<tr><td>' + esc(s.shop) + '</td>' + (showTerr ? '<td class="hm">' + esc(title(s.terr)) + '</td>' : '') + '<td class="hm">' + esc(s.dealer || '–') + '</td><td class="num"><b>' + s.n + '</b></td><td class="hm">' + st + '</td><td class="num muted">' + nx + '</td></tr>';
+      }).join('') + '</tbody>';
+  }
+})();
+</script>
+</body>
+</html>
