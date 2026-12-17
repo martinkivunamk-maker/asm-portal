@@ -971,8 +971,8 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
       var key = r[0], label = r[1];
       if (typeof key === 'object') {
         var ct = key.t > 0 ? key.t : null, rr = ct ? key.a / ct : null;
-        h += '<tr><td>' + label + '<span class="sub">' + (ct ? 'not scored' : 'not scored, no target set') + '</span></td><td class="n' + (ct ? '' : ' dim') + '">' + (ct ? n0(ct) : '–') + '</td><td class="n"><b>' + n0(key.a) + '</b></td>' +
-          '<td class="n ' + (ct ? st(rr) : 'dim') + '">' + (ct ? pc(rr) : '–') + '</td>' + (hasPrev ? '<td class="n hm dim">' + (key.p != null ? n0(key.p) : '–') + '</td>' : '') + '<td class="n dim">–</td></tr>';
+        h += '<tr><td>' + label + (ct ? '' : '<span class="sub">no target set</span>') + '</td><td class="n' + (ct ? '' : ' dim') + '">' + (ct ? n0(ct) : '–') + '</td><td class="n"><b>' + n0(key.a) + '</b></td>' +
+          '<td class="n ' + (ct ? st(rr) : 'dim') + '">' + (ct ? pc(rr) : '–') + '</td>' + (hasPrev ? '<td class="n hm dim">' + (key.p != null ? n0(key.p) : '–') + '</td>' : '') + '<td class="n dim">Not scored</td></tr>';
         return;
       }
       var x = k[key]; if (!x) return;
@@ -1052,11 +1052,11 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
       var tl = {};
       list.forEach(function (r) { var k = (r.second || 'No team leader') + (multi ? ' (' + cap(r.t) + ')' : ''); tl[k] = (tl[k] || 0) + r.n; });
       var tls = Object.keys(tl).sort(function (a, b) { return tl[b] - tl[a]; });
-      h += '<p class="small" style="margin:2px 0 10px;color:var(--ink-2)">' + list.length + ' foot soldiers under ' + tls.length + ' team leaders. ' + tls.slice(0, 6).map(function (k) { return esc(k) + ' ' + tl[k]; }).join(', ') + (tls.length > 6 ? ', and ' + (tls.length - 6) + ' more' : '') + '.</p>';
+      h += '<p class="small" style="margin:2px 0 10px;color:var(--ink-2)">' + list.length + ' foot soldier' + (list.length === 1 ? '' : 's') + ' under ' + tls.length + ' team leader' + (tls.length === 1 ? '' : 's') + '.</p>';
       h += '<div class="tw"><table><thead><tr><th>Foot soldier</th><th>Team leader</th>' + (multi ? '<th class="hm">Territory</th>' : '') + '<th class="n">Sales</th></tr></thead><tbody>' +
         limitRows(id, list, 15).map(function (r) { return '<tr><td>' + esc(r.name) + '</td><td>' + esc(r.second || '–') + '</td>' + (multi ? '<td class="hm">' + esc(cap(r.t)) + '</td>' : '') + '<td class="n"><b>' + r.n + '</b></td></tr>'; }).join('') + '</tbody></table></div>' + moreBtn(id, list.length, 15);
     } else {
-      h += '<p class="small" style="margin:2px 0 10px;color:var(--ink-2)">' + list.length + ' shops sold.</p>';
+      h += '<p class="small" style="margin:2px 0 10px;color:var(--ink-2)">' + list.length + ' shop' + (list.length === 1 ? '' : 's') + ' sold.</p>';
       h += '<div class="tw"><table><thead><tr><th>Shop</th><th class="hm">Dealer</th>' + (multi ? '<th class="hm">Territory</th>' : '') + '<th class="n">Sales</th></tr></thead><tbody>' +
         limitRows(id, list, 15).map(function (r) { return '<tr><td>' + esc(r.name) + '</td><td class="hm">' + esc(r.second || '–') + '</td>' + (multi ? '<td class="hm">' + esc(cap(r.t)) + '</td>' : '') + '<td class="n"><b>' + r.n + '</b></td></tr>'; }).join('') + '</tbody></table></div>' + moreBtn(id, list.length, 15);
     }
