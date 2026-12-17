@@ -141,6 +141,17 @@ tr.go-row:hover td{background:var(--soft)}
 .col em{font-style:normal;font-size:11px;color:var(--ink-2);margin-bottom:3px;font-variant-numeric:tabular-nums}
 .col i{display:block;width:100%;max-width:30px;background:var(--bar)}
 .col.last i{background:var(--blue)}
+.chart.tap .col{cursor:pointer;padding:0;border:0;background:none;font:inherit}
+.chart.tap .col:hover i{background:#9EA5AD}
+.chart.tap .col.last:hover i{background:var(--blue)}
+.chart.tap .col.sel i{background:var(--ink)}
+.chart.tap .col.sel em{color:var(--ink);font-weight:600}
+.hint{font-weight:500;color:var(--ink-2)}
+.sm{display:none}
+.whosold{margin-top:16px;padding:16px 18px;background:var(--soft);border-radius:8px}
+.whosold table td,.whosold table th{background:transparent}
+.whohead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:4px}
+.close{color:var(--blue);font-size:14px}
 .x{display:flex;gap:3px;margin-top:6px}
 .x span{flex:1;min-width:0;text-align:center;font-size:11px;color:var(--muted);overflow:hidden;white-space:nowrap}
 .mix{margin-top:14px;font-size:14px;color:var(--ink-2)}
@@ -173,6 +184,12 @@ footer .page{padding-top:22px;padding-bottom:28px;font-size:13px;color:var(--mut
   .leader{padding:12px 10px 12px 0}
   .leader .w{white-space:normal}
   footer .page{flex-direction:column;gap:4px}
+  .tg{font-size:11.5px;padding:1px 7px}
+  .sm{display:inline}.lg{display:none}
+  table.tlt th{white-space:normal;line-height:1.25;vertical-align:bottom}
+  table.tlt td:first-child{white-space:normal;min-width:84px}
+  table.tlt th,table.tlt td{padding-right:8px}
+  .whosold{padding:14px 12px}
   .who .name{display:none}
   .top{padding:24px 0 16px}.top h1{font-size:26px}.view{width:100%}
   .leaders{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -244,6 +261,7 @@ var PortalCore = (function () {
     var rg = XLSX.utils.decode_range(ws['!ref']); rg.s.r = 0; rg.s.c = 0; // always index from A1
     return XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null, range: XLSX.utils.encode_range(rg) });
   }
+  function cap1(s) { return String(s || '').toLowerCase().replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); }); }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function isoDate(v) {
     if (v == null || v === '') return null;
@@ -362,14 +380,17 @@ var PortalCore = (function () {
       var sh = T.shops[sk] || (T.shops[sk] = { shop: shop, dealer: x[1] ? String(x[1]).trim() : '', n: 0 });
       sh.n++;
       var d = isoDate(x[5]) || isoDate(x[4]);
-      if (d) T.daily[d] = (T.daily[d] || 0) + 1;
+      if (d) { T.daily[d] = (T.daily[d] || 0) + 1; sh.days = sh.days || {}; sh.days[d] = (sh.days[d] || 0) + 1; }
       var b = up(x[6]) || 'OTHER';
       T.brands[b] = (T.brands[b] || 0) + 1;
     }
     // compact
     Object.keys(retail).forEach(function (t) {
       var T = retail[t];
-      T.shops = Object.keys(T.shops).map(function (k) { var s = T.shops[k]; return [s.shop, s.dealer, s.n]; }).sort(function (a, b) { return b[2] - a[2]; });
+      var shopObjs = Object.keys(T.shops).map(function (k) { return T.shops[k]; }).sort(function (a, b) { return b.n - a.n; });
+      T.shops = shopObjs.map(function (s) { return [s.shop, s.dealer, s.n]; });
+      T.byDay = {}; // date -> [[shop index, sales]]
+      shopObjs.forEach(function (s, i) { Object.keys(s.days || {}).forEach(function (d) { (T.byDay[d] || (T.byDay[d] = [])).push([i, s.days[d]]); }); });
       T.daily = Object.keys(T.daily).sort().map(function (d) { return [d, T.daily[d]]; });
       T.brands = Object.keys(T.brands).map(function (b) { return [b, T.brands[b]]; }).sort(function (a, b) { return b[1] - a[1]; });
     });
@@ -397,11 +418,17 @@ var PortalCore = (function () {
         to.n++; if (fsName) to.sellers[fsName.toUpperCase()] = 1;
       }
       var fd = isoDate(y[3]);
-      if (fd) D.daily[fd] = (D.daily[fd] || 0) + 1;
+      if (fd) {
+        D.daily[fd] = (D.daily[fd] || 0) + 1;
+        if (fsName) { var fo2 = D.fs[fsName.toUpperCase()]; fo2.days = fo2.days || {}; fo2.days[fd] = (fo2.days[fd] || 0) + 1; }
+      }
     }
     Object.keys(fsd).forEach(function (t) {
       var D = fsd[t];
-      D.fs = Object.keys(D.fs).map(function (k) { var o = D.fs[k]; return [o.name, o.tl, o.n]; }).sort(function (a, b) { return b[2] - a[2]; });
+      var fsObjs = Object.keys(D.fs).map(function (k) { return D.fs[k]; }).sort(function (a, b) { return b.n - a.n; });
+      D.fs = fsObjs.map(function (o) { return [o.name, o.tl, o.n]; });
+      D.byDay = {}; // date -> [[foot soldier index, sales]]
+      fsObjs.forEach(function (o, i) { Object.keys(o.days || {}).forEach(function (d) { (D.byDay[d] || (D.byDay[d] = [])).push([i, o.days[d]]); }); });
       D.tl = Object.keys(D.tl).map(function (k) { var o = D.tl[k]; return [o.name, Object.keys(o.sellers).length, o.n]; }).sort(function (a, b) { return b[2] - a[2]; });
       D.daily = Object.keys(D.daily).sort().map(function (d) { return [d, D.daily[d]]; });
     });
@@ -434,6 +461,71 @@ var PortalCore = (function () {
       list.forEach(function (u, i) { u.rank = i + 1; u.rankOf = list.length; });
     });
 
+    // Count KPIs per territory (selling shops, selling FS, active FS)
+    var counts = {};
+    map.forEach(function (m) {
+      var r = retail[m.territory], f = fsd[m.territory];
+      counts[m.territory] = { ss: r ? r.shops.length : 0, sfs: f ? f.fs.length : 0, afs: f ? f.fs.filter(function (x) { return x[2] >= 2; }).length : 0 };
+    });
+
+    // Targets tab: optional targets for the counts, and a check for missing targets
+    var TG = rows(wb, 'Targets') || [], hdr = -1, col = {};
+    for (var hi = 0; hi < Math.min(TG.length, 12); hi++) {
+      if (TG[hi] && TG[hi].some(function (c) { return up(c) === 'TERRITORY'; })) { hdr = hi; break; }
+    }
+    var tgt = {}, tgtIssues = [], cntIssues = [];
+    if (hdr >= 0) {
+      TG[hdr].forEach(function (c, i) {
+        var h = String(c == null ? '' : c).toLowerCase().replace(/\s+/g, ' ').trim();
+        if (h === 'territory') col.terr = i;
+        else if (/^retail sales/.test(h)) col.rs = i;
+        else if (/^active shops?/.test(h)) col.as = i;
+        else if (/^productive shops?/.test(h)) col.ps = i;
+        else if (/^(fs|foot soldier) sales/.test(h)) col.fs = i;
+        else if (/^active (tl|team leaders?)/.test(h)) col.atl = i;
+        else if (/^productive (tl|team leaders?)/.test(h)) col.ptl = i;
+        else if (/^productive (fs|foot soldiers?)/.test(h)) col.pfs = i;
+        else if (/^selling shops?/.test(h)) col.ss = i;
+        else if (/^selling (fs|foot soldiers?)/.test(h)) col.sfs = i;
+        else if (/^active (fs|foot soldiers?)/.test(h)) col.afs = i;
+      });
+      for (var ti = hdr + 1; ti < TG.length; ti++) {
+        var tr = TG[ti]; if (!tr || col.terr == null) continue;
+        var tn = up(tr[col.terr]); if (!tn || !terrSet[tn]) continue;
+        var o = {};
+        Object.keys(col).forEach(function (k) { if (k !== 'terr') { var v = tr[col[k]]; o[k] = (typeof v === 'number' && isFinite(v)) ? v : (v != null && v !== '' && isFinite(+v) ? +v : null); } });
+        tgt[tn] = o;
+      }
+    }
+    var KN = { rs: 'retail sales', as: 'active shops', ps: 'productive shops', fs: 'FS sales', atl: 'active TL', ptl: 'productive TL', pfs: 'productive FS', ss: 'selling shops', sfs: 'selling FS', afs: 'active FS' };
+    var hasCnt = { ss: col.ss != null, sfs: col.sfs != null, afs: col.afs != null };
+    map.forEach(function (m) {
+      var ro = m.model.slice(0, 6).toLowerCase() === 'retail', o = tgt[m.territory];
+      if (!o) { tgtIssues.push(cap1(m.territory) + ': not on the Targets tab'); return; }
+      var miss = (ro ? ['rs', 'as', 'ps'] : ['rs', 'as', 'ps', 'fs', 'atl', 'ptl', 'pfs']).filter(function (k) { return col[k] != null && !(o[k] > 0); });
+      if (miss.length) tgtIssues.push(cap1(m.territory) + ': ' + miss.map(function (k) { return KN[k]; }).join(', '));
+      var cm = (ro ? ['ss'] : ['ss', 'sfs', 'afs']).filter(function (k) { return hasCnt[k] && !(o[k] > 0); });
+      if (cm.length) cntIssues.push(cap1(m.territory) + ': ' + cm.map(function (k) { return KN[k]; }).join(', '));
+    });
+    if (hdr < 0) warnings.push('Could not find the heading row on the Targets tab, so targets were not checked.');
+    if (tgtIssues.length) warnings.push('Missing or zero targets, which score 0 until filled in the Targets tab. ' + tgtIssues.join('; ') + '.');
+    if (cntIssues.length) warnings.push('No target yet for these counts (they show as counts only): ' + cntIssues.join('; ') + '.');
+    var noCols = ['ss', 'sfs', 'afs'].filter(function (k) { return !hasCnt[k]; });
+    if (hdr >= 0 && noCols.length) warnings.push('The Targets tab has no column for ' + noCols.map(function (k) { return KN[k]; }).join(', ') + ', so those show as counts only.');
+
+    // attach count targets to units (regions and country add up their territories)
+    units.forEach(function (u) {
+      var ts = u.kind === 'territory' ? [u.name] : map.filter(function (m) { return u.kind === 'country' || m.region === u.name; }).map(function (m) { return m.territory; });
+      var ct = {};
+      ['ss', 'sfs', 'afs'].forEach(function (k) {
+        if (!hasCnt[k]) return;
+        var sum = 0, any = false;
+        ts.forEach(function (t) { var o = tgt[t]; if (o && o[k] > 0) { sum += o[k]; any = true; } });
+        if (any) ct[k] = sum;
+      });
+      if (Object.keys(ct).length) u.ct = ct;
+    });
+
     // Checks
     var totalMs = 0;
     units.forEach(function (u) { if (u.kind === 'territory') totalMs += u.kpi.rs.a || 0; });
@@ -449,7 +541,7 @@ var PortalCore = (function () {
     if (fsRows > 0 && totalFs === 0) warnings.push('FS_Data has ' + fsRows + ' rows but the Milestone shows 0 foot soldier sales. Open the file in Excel, let it calculate, save, then upload again.');
     else if (fsRows > 0 && fsUnique !== totalFs) warnings.push('Foot soldier sales on the Milestone (' + totalFs + ') differ from the foot soldier detail (' + fsUnique + '). Check the Checks tab.');
 
-    return { settings: settings, map: map, regions: regions, units: units, retail: retail, fsd: fsd, stockAge: stockAge, bands: bands,
+    return { settings: settings, map: map, regions: regions, units: units, retail: retail, fsd: fsd, stockAge: stockAge, bands: bands, counts: counts,
       stats: { retailRows: retailRows, dup: dup, unmapped: unmapped, territories: map.length, milestoneRetail: totalMs, fsRows: fsRows, milestoneFs: totalFs }, warnings: warnings };
   }
 
@@ -464,6 +556,11 @@ var PortalCore = (function () {
       var a = {};
       Object.keys(p.kpi).forEach(function (k) { a[k] = p.kpi[k].a; });
       u.prev = { overall: p.overall, a: a };
+      // last month's selling shops, selling FS and active FS, added up for regions and the country
+      var ts = u.kind === 'territory' ? [u.name] : model.map.filter(function (m) { return u.kind === 'country' || m.region === u.name; }).map(function (m) { return m.territory; });
+      var c = { ss: 0, sfs: 0, afs: 0 };
+      ts.forEach(function (t) { var x = prev.counts && prev.counts[t]; if (x) { c.ss += x.ss; c.sfs += x.sfs; c.afs += x.afs; } });
+      u.prev.c = c;
     });
     Object.keys(model.retail).forEach(function (t) {
       var cur = {}, pr = prev.retail[t];
@@ -581,7 +678,7 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var P = null, U = null, tab = 'ov', ui = { rtMode: 'd', fsMode: 'd', shopF: 'all', fsF: 'all', showAll: {}, sort: {}, rankMode: {} };
+  var P = null, U = null, tab = 'ov', ui = { rtMode: 'd', fsMode: 'd', shopF: 'all', fsF: 'all', showAll: {}, sort: {}, rankMode: {}, sel: {} };
 
   /* ---------- helpers ---------- */
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -659,7 +756,7 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
   function terrs(u) { return u.kind === 'territory' ? [u] : P.units.filter(function (t) { return t.kind === 'territory' && (u.kind === 'country' || t.region === u.name); }); }
   function open(k) {
     U = unit(k); if (!U) return;
-    $('view').value = k; ui.showAll = {};
+    $('view').value = k; ui.showAll = {}; ui.sel = {};
     var retailOnly = U.model === 'Retail only';
     $('tabs').querySelector('[data-t="fs"]').classList.toggle('hide', retailOnly);
     $('tabs').querySelector('[data-t="st"]').classList.toggle('hide', retailOnly);
@@ -864,6 +961,7 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
     return h + '</tbody></table></div></section>';
   }
 
+  function cnt(k, a) { return { a: a, t: U.ct ? U.ct[k] : null, p: U.prev && U.prev.c ? U.prev.c[k] : null }; }
   /* rows: [kpiKey, label] or [{a: count}, label] for counts that have no target and are not scored */
   function kpiTable(rows) {
     var u = U, k = u.kpi, W = u.model === 'Retail only' ? P.weights.retail : P.weights.full, hasPrev = !!u.prev;
@@ -872,7 +970,9 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
     rows.forEach(function (r) {
       var key = r[0], label = r[1];
       if (typeof key === 'object') {
-        h += '<tr><td>' + label + '<span class="sub">count only, no target set</span></td><td class="n dim">–</td><td class="n"><b>' + n0(key.a) + '</b></td><td class="n dim">–</td>' + (hasPrev ? '<td class="n hm dim">–</td>' : '') + '<td class="n dim">–</td></tr>';
+        var ct = key.t > 0 ? key.t : null, rr = ct ? key.a / ct : null;
+        h += '<tr><td>' + label + '<span class="sub">' + (ct ? 'not scored' : 'not scored, no target set') + '</span></td><td class="n' + (ct ? '' : ' dim') + '">' + (ct ? n0(ct) : '–') + '</td><td class="n"><b>' + n0(key.a) + '</b></td>' +
+          '<td class="n ' + (ct ? st(rr) : 'dim') + '">' + (ct ? pc(rr) : '–') + '</td>' + (hasPrev ? '<td class="n hm dim">' + (key.p != null ? n0(key.p) : '–') + '</td>' : '') + '<td class="n dim">–</td></tr>';
         return;
       }
       var x = k[key]; if (!x) return;
@@ -898,31 +998,69 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
 
   function chart(daily, mode, key) {
     if (!daily.length) return '<div class="empty">No sales in this upload yet.</div>';
-    var pts = daily;
+    var pts = daily.map(function (d) { return [d[0], d[1], [d[0]]]; }); // [label, sales, dates]
     if (mode === 'w') {
       // weeks run Monday to Sunday; the first and last week are cut at the month edges
-      var wk = {}, order = [];
+      var wk = {}, wd = {}, order = [];
       var first = new Date(daily[0][0].slice(0, 8) + '01T00:00:00'), dimW = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
       var mon = first.toLocaleString('en-GB', { month: 'short' });
       daily.forEach(function (d) {
         var dt = new Date(d[0] + 'T00:00:00'), day = dt.getDate(), back = (dt.getDay() + 6) % 7; // days since Monday
         var a = Math.max(1, day - back), b = Math.min(dimW, day - back + 6);
-        var key = a + '|' + b;
-        if (!(key in wk)) { wk[key] = 0; order.push(key); }
-        wk[key] += d[1];
+        var k = a + '|' + b;
+        if (!(k in wk)) { wk[k] = 0; wd[k] = []; order.push(k); }
+        wk[k] += d[1]; wd[k].push(d[0]);
       });
-      pts = order.map(function (k2) { var ab = k2.split('|'); return [(ab[0] === ab[1] ? ab[0] : ab[0] + ' to ' + ab[1]) + ' ' + mon, wk[k2]]; });
+      pts = order.map(function (k2) { var ab = k2.split('|'); return [(ab[0] === ab[1] ? ab[0] : ab[0] + ' to ' + ab[1]) + ' ' + mon, wk[k2], wd[k2]]; });
     }
-    var max = Math.max.apply(null, pts.map(function (d) { return d[1]; })), many = pts.length > 20;
-    var h = '<div class="chart">' + pts.map(function (d, i) {
-      var last = i === pts.length - 1;
-      return '<div class="col' + (last ? ' last' : '') + '" title="' + esc(mode === 'w' ? d[0] : dmy(d[0])) + ': ' + d[1] + '">' + (!many || last ? '<em>' + d[1] + '</em>' : '') + '<i style="height:' + Math.max(2, d[1] / max * 82).toFixed(1) + '%"></i></div>';
+    var sel = ui.sel[key], max = Math.max.apply(null, pts.map(function (d) { return d[1]; })), many = pts.length > 20;
+    var h = '<div class="chart tap">' + pts.map(function (d, i) {
+      var last = i === pts.length - 1, on = sel === i;
+      return '<button class="col' + (last ? ' last' : '') + (on ? ' sel' : '') + '" data-bar="' + key + '|' + i + '" title="' + esc(mode === 'w' ? d[0] : dmy(d[0])) + ': ' + d[1] + ' sales">' + (!many || last || on ? '<em>' + d[1] + '</em>' : '') + '<i style="height:' + Math.max(2, d[1] / max * 82).toFixed(1) + '%"></i></button>';
     }).join('') + '</div><div class="x">' + pts.map(function (d, i) {
       var lab = mode === 'w' ? d[0] : String(+d[0].slice(8, 10));
-      return '<span>' + (mode === 'w' || pts.length <= 16 || i % 3 === 0 || i === pts.length - 1 ? esc(lab) : '') + '</span>';
+      return '<span>' + (mode === 'w' || pts.length <= 16 || i % 3 === 0 || i === pts.length - 1 || sel === i ? esc(lab) : '') + '</span>';
     }).join('') + '</div>';
     var tot = daily.reduce(function (s, d) { return s + d[1]; }, 0);
-    return h + '<p class="small muted" style="margin-top:8px">' + n0(tot) + ' sales over ' + daily.length + ' selling days, ' + (tot / daily.length).toFixed(1) + ' a day on average. The blue bar is the latest ' + (mode === 'w' ? 'week (weeks run Monday to Sunday)' : 'day') + '.</p>';
+    h += '<p class="small muted" style="margin-top:8px">' + n0(tot) + ' sales over ' + daily.length + ' selling days, ' + (tot / daily.length).toFixed(1) + ' a day on average. The blue bar is the latest ' + (mode === 'w' ? 'week (weeks run Monday to Sunday)' : 'day') + '. <b class="hint">Tap a bar to see who sold.</b></p>';
+    if (sel != null && pts[sel]) h += who(key, pts[sel], mode);
+    return h;
+  }
+
+  /* who sold on the chosen day or week: shops for retail, foot soldiers and team leaders for FS */
+  function who(key, pt, mode) {
+    var ts = terrs(U), multi = ts.length > 1, rows = {}, hasDetail = false, title = mode === 'w' ? pt[0] : dmy(pt[0]);
+    ts.forEach(function (t) {
+      var src = key === 'rt' ? P.retail[t.name] : (P.fs && P.fs[t.name]);
+      if (!src || !src.byDay) return;
+      hasDetail = true;
+      var list = key === 'rt' ? src.shops : src.fs;
+      pt[2].forEach(function (d) {
+        (src.byDay[d] || []).forEach(function (e) {
+          var x = list[e[0]]; if (!x) return;
+          var id = t.name + '|' + x[0];
+          var r = rows[id] || (rows[id] = { name: x[0], second: x[1], t: t.name, n: 0 });
+          r.n += e[1];
+        });
+      });
+    });
+    var h = '<div class="whosold"><div class="whohead"><div><b>' + esc(title) + '</b>: ' + n0(pt[1]) + ' ' + (key === 'rt' ? 'retail' : 'foot soldier') + ' sales</div><button class="close" data-close="' + key + '">Close</button></div>';
+    if (!hasDetail) return h + '<p class="small muted">Who sold on each day appears after the next publish from the admin page.</p></div>';
+    var list = Object.keys(rows).map(function (k) { return rows[k]; }).sort(function (a, b) { return b.n - a.n || String(a.name).localeCompare(String(b.name)); });
+    var id = 'who' + key;
+    if (key === 'fs') {
+      var tl = {};
+      list.forEach(function (r) { var k = (r.second || 'No team leader') + (multi ? ' (' + cap(r.t) + ')' : ''); tl[k] = (tl[k] || 0) + r.n; });
+      var tls = Object.keys(tl).sort(function (a, b) { return tl[b] - tl[a]; });
+      h += '<p class="small" style="margin:2px 0 10px;color:var(--ink-2)">' + list.length + ' foot soldiers under ' + tls.length + ' team leaders. ' + tls.slice(0, 6).map(function (k) { return esc(k) + ' ' + tl[k]; }).join(', ') + (tls.length > 6 ? ', and ' + (tls.length - 6) + ' more' : '') + '.</p>';
+      h += '<div class="tw"><table><thead><tr><th>Foot soldier</th><th>Team leader</th>' + (multi ? '<th class="hm">Territory</th>' : '') + '<th class="n">Sales</th></tr></thead><tbody>' +
+        limitRows(id, list, 15).map(function (r) { return '<tr><td>' + esc(r.name) + '</td><td>' + esc(r.second || '–') + '</td>' + (multi ? '<td class="hm">' + esc(cap(r.t)) + '</td>' : '') + '<td class="n"><b>' + r.n + '</b></td></tr>'; }).join('') + '</tbody></table></div>' + moreBtn(id, list.length, 15);
+    } else {
+      h += '<p class="small" style="margin:2px 0 10px;color:var(--ink-2)">' + list.length + ' shops sold.</p>';
+      h += '<div class="tw"><table><thead><tr><th>Shop</th><th class="hm">Dealer</th>' + (multi ? '<th class="hm">Territory</th>' : '') + '<th class="n">Sales</th></tr></thead><tbody>' +
+        limitRows(id, list, 15).map(function (r) { return '<tr><td>' + esc(r.name) + '</td><td class="hm">' + esc(r.second || '–') + '</td>' + (multi ? '<td class="hm">' + esc(cap(r.t)) + '</td>' : '') + '<td class="n"><b>' + r.n + '</b></td></tr>'; }).join('') + '</tbody></table></div>' + moreBtn(id, list.length, 15);
+    }
+    return h + '</div>';
   }
   function switcher(id, mode) { return '<div class="switch" data-sw="' + id + '"><button data-m="d" class="' + (mode === 'd' ? 'on' : '') + '">Daily</button><button data-m="w" class="' + (mode === 'w' ? 'on' : '') + '">Weekly</button></div>'; }
   function limitRows(id, rows, n) { return ui.showAll[id] ? rows : rows.slice(0, n || 25); }
@@ -930,8 +1068,8 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
 
   function retail(M) {
     var k = U.kpi, A = P.th.activeShop, Pr = P.th.prodShop, h = '';
-    h += '<section><h2>Retail KPIs</h2>' + kpiTable([['rs', 'Retail sales'], [{ a: M.shops.length }, 'Selling shops (1+ sale)'], ['as', 'Active shops (' + A + '+ sales)'], ['ps', 'Productive shops (' + Pr + '+ sales)']]) + paceLine(k.rs, 'retail sales') + legend() + '</section>';
-    h += '<section><div class="sechead"><h2>Retail sales by ' + (ui.rtMode === 'w' ? 'week' : 'day') + '</h2>' + switcher('rt', ui.rtMode) + '</div>' + chart(M.rdaily, ui.rtMode) +
+    h += '<section><h2>Retail KPIs</h2>' + kpiTable([['rs', 'Retail sales'], [cnt('ss', M.shops.length), 'Selling shops (1+ sale)'], ['as', 'Active shops (' + A + '+ sales)'], ['ps', 'Productive shops (' + Pr + '+ sales)']]) + paceLine(k.rs, 'retail sales') + legend() + '</section>';
+    h += '<section><div class="sechead"><h2>Retail sales by ' + (ui.rtMode === 'w' ? 'week' : 'day') + '</h2>' + switcher('rt', ui.rtMode) + '</div>' + chart(M.rdaily, ui.rtMode, 'rt') +
       (M.brands.length ? '<p class="mix">Brand mix: ' + M.brands.map(function (b) { var t = M.brands.reduce(function (s, x) { return s + x[1]; }, 0); return cap(b[0]) + ' ' + pc(b[1] / t); }).join(', ') + '</p>' : '') + '</section>';
 
     var groups = {
@@ -960,16 +1098,16 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
 
   function footSoldiers(M) {
     var k = U.kpi, th = P.th, h = '';
-    h += '<section><h2>Foot soldier KPIs</h2>' + kpiTable([['fs', 'Foot soldier sales'], [{ a: M.fs.length }, 'Selling foot soldiers (1+ sale)'], [{ a: M.fs.filter(function (f) { return f.n >= 2; }).length }, 'Active foot soldiers (2+ sales)'], ['pfs', 'Productive foot soldiers (' + th.prodFS + '+ sales)'], ['atl', 'Active team leaders (' + th.activeTL + '+ selling FS)'], ['ptl', 'Productive team leaders (' + th.prodTL + '+ sales)']]) + paceLine(k.fs, 'foot soldier sales') + legend() + '</section>';
-    h += '<section><div class="sechead"><h2>Foot soldier sales by ' + (ui.fsMode === 'w' ? 'week' : 'day') + '</h2>' + switcher('fs', ui.fsMode) + '</div>' + chart(M.fdaily, ui.fsMode) + '</section>';
+    h += '<section><h2>Foot soldier KPIs</h2>' + kpiTable([['fs', 'Foot soldier sales'], [cnt('sfs', M.fs.length), 'Selling foot soldiers (1+ sale)'], [cnt('afs', M.fs.filter(function (f) { return f.n >= 2; }).length), 'Active foot soldiers (2+ sales)'], ['pfs', 'Productive foot soldiers (' + th.prodFS + '+ sales)'], ['atl', 'Active team leaders (' + th.activeTL + '+ selling FS)'], ['ptl', 'Productive team leaders (' + th.prodTL + '+ sales)']]) + paceLine(k.fs, 'foot soldier sales') + legend() + '</section>';
+    h += '<section><div class="sechead"><h2>Foot soldier sales by ' + (ui.fsMode === 'w' ? 'week' : 'day') + '</h2>' + switcher('fs', ui.fsMode) + '</div>' + chart(M.fdaily, ui.fsMode, 'fs') + '</section>';
 
     h += '<section><div class="sechead"><div><h2>Team leaders</h2><div class="small muted">Active needs ' + th.activeTL + ' foot soldiers selling. Productive needs ' + th.prodTL + ' sales.</div></div></div>';
     if (!M.tl.length) h += '<div class="empty">No team leader data in this upload.</div>';
-    else h += '<div class="tw"><table><thead><tr><th>Team leader</th>' + (M.multi ? '<th class="hm">Territory</th>' : '') + '<th class="n">Selling FS</th><th class="n">Sales</th><th class="n">Active</th><th class="n">Productive</th></tr></thead><tbody>' +
+    else h += '<div class="tw"><table class="tlt"><thead><tr><th>Team leader</th>' + (M.multi ? '<th class="hm">Territory</th>' : '') + '<th class="n">Selling FS</th><th class="n">Sales</th><th class="n">Active</th><th class="n">Productive</th></tr></thead><tbody>' +
       limitRows('tl', M.tl).map(function (t) {
         return '<tr><td>' + esc(t.name) + '</td>' + (M.multi ? '<td class="hm">' + esc(cap(t.t)) + '</td>' : '') + '<td class="n">' + t.sellers + '</td><td class="n"><b>' + t.n + '</b></td>' +
-          '<td class="n">' + (t.sellers >= th.activeTL ? '<span class="tg good">Active</span>' : '<span class="tg warn">' + (th.activeTL - t.sellers) + ' FS to go</span>') + '</td>' +
-          '<td class="n">' + (t.n >= th.prodTL ? '<span class="tg good">Productive</span>' : '<span class="tg">' + (th.prodTL - t.n) + ' sales to go</span>') + '</td></tr>';
+          '<td class="n">' + (t.sellers >= th.activeTL ? '<span class="tg good"><span class="lg">Active</span><span class="sm">Yes</span></span>' : '<span class="tg warn">' + (th.activeTL - t.sellers) + '<span class="lg"> FS</span> to go</span>') + '</td>' +
+          '<td class="n">' + (t.n >= th.prodTL ? '<span class="tg good"><span class="lg">Productive</span><span class="sm">Yes</span></span>' : '<span class="tg">' + (th.prodTL - t.n) + '<span class="lg"> sales</span> to go</span>') + '</td></tr>';
       }).join('') + '</tbody></table></div>' + moreBtn('tl', M.tl.length);
     h += '</section>';
 
@@ -1016,12 +1154,14 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
     var pane = $('pane');
     Array.prototype.forEach.call(pane.querySelectorAll('[data-go]'), function (b) { b.onclick = function () { setTab(b.dataset.go); window.scrollTo({ top: 0, behavior: 'smooth' }); }; });
     Array.prototype.forEach.call(pane.querySelectorAll('tr.go-row'), function (r) { r.onclick = function () { tab = 'ov'; open(r.dataset.k); window.scrollTo({ top: 0, behavior: 'smooth' }); }; });
-    Array.prototype.forEach.call(pane.querySelectorAll('[data-sw] button'), function (b) { b.onclick = function () { ui[b.parentNode.dataset.sw + 'Mode'] = b.dataset.m; render(); }; });
+    Array.prototype.forEach.call(pane.querySelectorAll('[data-sw] button'), function (b) { b.onclick = function () { ui[b.parentNode.dataset.sw + 'Mode'] = b.dataset.m; ui.sel[b.parentNode.dataset.sw] = null; render(); }; });
     Array.prototype.forEach.call(pane.querySelectorAll('select[data-f]'), function (s) { s.onchange = function () { ui[s.dataset.f] = s.value; ui.showAll = {}; render(); }; });
+    Array.prototype.forEach.call(pane.querySelectorAll('[data-bar]'), function (b) { b.onclick = function () { var a = b.dataset.bar.split('|'), i = +a[1]; ui.sel[a[0]] = ui.sel[a[0]] === i ? null : i; ui.showAll['who' + a[0]] = 0; var y = window.scrollY; render(); window.scrollTo(0, y); }; });
+    Array.prototype.forEach.call(pane.querySelectorAll('[data-close]'), function (b) { b.onclick = function () { ui.sel[b.dataset.close] = null; var y = window.scrollY; render(); window.scrollTo(0, y); }; });
     Array.prototype.forEach.call(pane.querySelectorAll('[data-sort]'), function (th) { th.onclick = function () { var a = th.dataset.sort.split('|'); ui.sort[a[0]] = { key: a[1] }; render(); }; });
     Array.prototype.forEach.call(pane.querySelectorAll('[data-rk] button'), function (b) { b.onclick = function () { ui.rankMode[b.parentNode.dataset.rk] = b.dataset.m; render(); }; });
     Array.prototype.forEach.call(pane.querySelectorAll('[data-sortsel]'), function (sel) { sel.onchange = function () { ui.sort[sel.dataset.sortsel] = { key: sel.value }; render(); }; });
-    Array.prototype.forEach.call(pane.querySelectorAll('[data-more]'), function (b) { b.onclick = function () { ui.showAll[b.dataset.more] = 1; render(); }; });
+    Array.prototype.forEach.call(pane.querySelectorAll('[data-more]'), function (b) { b.onclick = function () { ui.showAll[b.dataset.more] = 1; var y = window.scrollY; render(); window.scrollTo(0, y); }; });
   }
 })();
 </script>
