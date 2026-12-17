@@ -150,7 +150,7 @@ tr.go-row:hover td{background:var(--soft)}
 .sm{display:none}
 .whosold{margin-top:16px;padding:16px 18px;background:var(--soft);border-radius:8px}
 .whosold table td,.whosold table th{background:transparent}
-.whohead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:4px}
+.whohead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:10px}
 .close{color:var(--blue);font-size:14px}
 .x{display:flex;gap:3px;margin-top:6px}
 .x span{flex:1;min-width:0;text-align:center;font-size:11px;color:var(--muted);overflow:hidden;white-space:nowrap}
@@ -1044,19 +1044,20 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
         });
       });
     });
-    var h = '<div class="whosold"><div class="whohead"><div><b>' + esc(title) + '</b>: ' + n0(pt[1]) + ' ' + (key === 'rt' ? 'retail' : 'foot soldier') + ' sales</div><button class="close" data-close="' + key + '">Close</button></div>';
-    if (!hasDetail) return h + '<p class="small muted">Who sold on each day appears after the next publish from the admin page.</p></div>';
+    var head = function (extra) { return '<div class="whosold"><div class="whohead"><div><b>' + esc(title) + '</b>: ' + n0(pt[1]) + ' ' + (key === 'rt' ? 'retail' : 'foot soldier') + ' sales' + (extra ? ' <span class="dim">(' + extra + ')</span>' : '') + '</div><button class="close" data-close="' + key + '">Close</button></div>'; };
+    if (!hasDetail) return head('') + '<p class="small muted">Who sold on each day appears after the next publish from the admin page.</p></div>';
+    var h = '';
     var list = Object.keys(rows).map(function (k) { return rows[k]; }).sort(function (a, b) { return b.n - a.n || String(a.name).localeCompare(String(b.name)); });
     var id = 'who' + key;
     if (key === 'fs') {
       var tl = {};
       list.forEach(function (r) { var k = (r.second || 'No team leader') + (multi ? ' (' + cap(r.t) + ')' : ''); tl[k] = (tl[k] || 0) + r.n; });
       var tls = Object.keys(tl).sort(function (a, b) { return tl[b] - tl[a]; });
-      h += '<p class="small" style="margin:2px 0 10px;color:var(--ink-2)">' + list.length + ' foot soldier' + (list.length === 1 ? '' : 's') + ' under ' + tls.length + ' team leader' + (tls.length === 1 ? '' : 's') + '.</p>';
+      h += head(list.length + ' foot soldier' + (list.length === 1 ? '' : 's') + ', ' + tls.length + ' team leader' + (tls.length === 1 ? '' : 's'));
       h += '<div class="tw"><table><thead><tr><th>Foot soldier</th><th>Team leader</th>' + (multi ? '<th class="hm">Territory</th>' : '') + '<th class="n">Sales</th></tr></thead><tbody>' +
         limitRows(id, list, 15).map(function (r) { return '<tr><td>' + esc(r.name) + '</td><td>' + esc(r.second || '–') + '</td>' + (multi ? '<td class="hm">' + esc(cap(r.t)) + '</td>' : '') + '<td class="n"><b>' + r.n + '</b></td></tr>'; }).join('') + '</tbody></table></div>' + moreBtn(id, list.length, 15);
     } else {
-      h += '<p class="small" style="margin:2px 0 10px;color:var(--ink-2)">' + list.length + ' shop' + (list.length === 1 ? '' : 's') + ' sold.</p>';
+      h += head(list.length + ' shop' + (list.length === 1 ? '' : 's'));
       h += '<div class="tw"><table><thead><tr><th>Shop</th><th class="hm">Dealer</th>' + (multi ? '<th class="hm">Territory</th>' : '') + '<th class="n">Sales</th></tr></thead><tbody>' +
         limitRows(id, list, 15).map(function (r) { return '<tr><td>' + esc(r.name) + '</td><td class="hm">' + esc(r.second || '–') + '</td>' + (multi ? '<td class="hm">' + esc(cap(r.t)) + '</td>' : '') + '<td class="n"><b>' + r.n + '</b></td></tr>'; }).join('') + '</tbody></table></div>' + moreBtn(id, list.length, 15);
     }
