@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Performance</title>
+<title>Field Pulse</title>
 <style>
 :root{
   --blue:#2350A0;          /* brand blue: change this one value to match the exact brand colour */
@@ -14,6 +14,9 @@
   --line:#E6E6E3;
   --soft:#F6F6F4;
   --bar:#C9CDD2;
+  --good:#1F7A4D; --good-bg:#E8F3ED;
+  --warn:#9A5B00; --warn-bg:#FBF1DE;
+  --bad:#B3261E;  --bad-bg:#FBEAE8;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html{-webkit-text-size-adjust:100%}
@@ -37,6 +40,7 @@ header{height:60px;border-bottom:1px solid var(--line);display:flex;align-items:
 /* sign in */
 .signin{min-height:calc(100vh - 61px);display:flex;align-items:center;justify-content:center;padding:32px 20px}
 .signin form{width:100%;max-width:360px}
+.signin .app{font-size:13px;color:var(--muted);margin-bottom:4px}
 .signin h1{font-size:26px;font-weight:600;margin-bottom:6px}
 .field{margin-top:18px}
 .field label{display:block;font-size:13px;color:var(--ink-2);margin-bottom:6px}
@@ -72,9 +76,33 @@ h2{font-size:17px;font-weight:600;margin-bottom:4px}
 .score small{font-size:16px;font-weight:400;color:var(--muted);letter-spacing:0;margin-left:8px}
 .meta{margin-top:12px;color:var(--ink-2);font-size:14px;display:flex;gap:6px 20px;flex-wrap:wrap}
 .month{font-size:13px;color:var(--muted)}
-.track{position:relative;height:2px;background:var(--line);margin:12px 0 8px}
-.track i{position:absolute;left:0;top:0;height:2px;background:var(--ink)}
-.track b{position:absolute;top:-4px;width:2px;height:10px;background:var(--blue)}
+.day{font-size:22px;font-weight:600;letter-spacing:-.01em}
+.track{position:relative;height:8px;background:#ECECE9;border-radius:4px;margin:10px 0 8px;overflow:hidden}
+.track i{position:absolute;left:0;top:0;bottom:0;background:var(--blue);border-radius:4px}
+.pbar{position:relative;height:6px;background:#ECECE9;border-radius:3px;margin:12px 0 2px}
+.pbar i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--ink-2)}
+.pbar i.good{background:var(--good)}.pbar i.warn{background:#D08A1E}.pbar i.bad{background:var(--bad)}
+.pbar b{position:absolute;top:-4px;width:2px;height:14px;background:var(--ink)}
+.good{color:var(--good)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.tg{display:inline-block;font-size:12px;line-height:1.5;padding:1px 9px;border-radius:10px;white-space:nowrap;background:var(--soft);color:var(--ink-2)}
+.tg.good{background:var(--good-bg);color:var(--good)}.tg.warn{background:var(--warn-bg);color:var(--warn)}.tg.bad{background:var(--bad-bg);color:var(--bad)}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;margin-top:10px}
+.legend span{color:var(--muted)}
+.legend span::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:0;background:currentColor}
+.legend .good::before{background:var(--good)}.legend .warn::before{background:#D08A1E}.legend .bad::before{background:var(--bad)}
+.leaders{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));border-top:1px solid var(--line);margin-top:4px}
+.leader{padding:14px 16px 14px 0;border-bottom:1px solid var(--line);min-width:0}
+.leader .k{font-size:12.5px;color:var(--muted)}
+.leader .w{font-weight:600;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.leader .v{font-size:13px;color:var(--ink-2)}
+table.rank th{cursor:pointer;user-select:none}
+table.rank th.sorted{color:var(--ink)}
+table.rank td.nm,table.rank th.nm{position:sticky;left:0;background:#fff;z-index:1;white-space:nowrap}
+table.rank tr.go-row:hover td.nm{background:var(--soft)}
+table.rank td{padding-right:16px}
+.rk{display:inline-block;width:26px;color:var(--muted);font-variant-numeric:tabular-nums}
+.rk.rk1{color:var(--blue);font-weight:600}
+td.win{font-weight:700;box-shadow:inset 0 -2px 0 var(--blue)}
 .parts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
 .part{padding:26px 28px 26px 0;min-width:0}
 .part+.part{padding-left:28px;border-left:1px solid var(--line)}
@@ -128,6 +156,7 @@ footer .page{padding-top:22px;padding-bottom:28px;font-size:13px;color:var(--mut
   header{padding:0 18px}.page{padding:0 18px}
   .who .name{display:none}
   .top{padding:24px 0 16px}.top h1{font-size:26px}.view{width:100%}
+  .leaders{grid-template-columns:repeat(2,minmax(0,1fr))}
   .headline{grid-template-columns:1fr;gap:22px;padding:24px 0}
   .score{font-size:46px}
   .parts{grid-template-columns:1fr}
@@ -143,12 +172,13 @@ footer .page{padding-top:22px;padding-bottom:28px;font-size:13px;color:var(--mut
 </head>
 <body>
 <header>
-  <div class="mark"><i></i>Performance</div>
+  <div class="mark"><i></i><span id="appName">Field Pulse</span></div>
   <div class="who hide" id="who"><span class="name" id="whoName"></span><button id="out">Sign out</button></div>
 </header>
 
 <div class="signin" id="signin">
   <form id="form" autocomplete="on">
+    <div class="app">Field Pulse</div>
     <h1>Sign in</h1>
     <p class="muted small">Use the username and password Sales Operations sent you.</p>
     <div class="field"><label for="u">Username</label><input id="u" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
@@ -163,7 +193,6 @@ footer .page{padding-top:22px;padding-bottom:28px;font-size:13px;color:var(--mut
   <div class="page">
     <div class="top">
       <div>
-        <div class="when" id="when"></div>
         <h1 id="title"></h1>
         <div class="by" id="by"></div>
       </div>
@@ -177,7 +206,7 @@ footer .page{padding-top:22px;padding-bottom:28px;font-size:13px;color:var(--mut
     </nav>
     <div id="pane"></div>
   </div>
-  <footer><div class="page"><span>Sales Operations</span><span id="foot"></span></div></footer>
+  <footer><div class="page"><span id="period"></span><span id="foot"></span></div></footer>
 </main>
 
 <script>
@@ -533,7 +562,7 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var P = null, U = null, tab = 'ov', ui = { rtMode: 'd', fsMode: 'd', shopF: 'all', fsF: 'all', showAll: {} };
+  var P = null, U = null, tab = 'ov', ui = { rtMode: 'd', fsMode: 'd', shopF: 'all', fsF: 'all', showAll: {}, sort: {}, rankMode: 'pct' };
 
   /* ---------- helpers ---------- */
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -592,7 +621,7 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
     P = pl;
     $('signin').classList.add('hide'); $('app').classList.remove('hide'); $('who').classList.remove('hide');
     $('whoName').textContent = cap(P.user.name);
-    $('foot').textContent = 'Updated ' + new Date(P.builtAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    $('foot').textContent = 'Sales Operations · updated ' + new Date(P.builtAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
     if (P.units.length > 1) {
       $('viewWrap').classList.remove('hide');
       $('view').innerHTML = P.units.map(function (u) {
@@ -614,7 +643,7 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
     $('tabs').querySelector('[data-t="st"]').classList.toggle('hide', retailOnly);
     if (retailOnly && (tab === 'fs' || tab === 'st')) tab = 'ov';
     var p = paceInfo();
-    $('when').textContent = (P.month || '') + ' month to date' + (p ? ', sales up to ' + dmy(p.iso) : '');
+    $('period').textContent = (P.month || '') + ' month to date' + (p ? ', sales up to ' + dmy(p.iso) : '');
     $('title').textContent = U.kind === 'country' ? 'Uganda' : cap(U.name) + (U.kind === 'region' ? ' region' : '');
     $('by').textContent = (U.kind === 'territory' ? 'ASM ' : U.kind === 'region' ? 'RM ' : '') + cap(U.manager) + (U.kind === 'territory' ? ' · ' + cap(U.region) + ' region' : '') + (retailOnly ? ' · retail only' : '');
     setTab(tab);
@@ -658,6 +687,16 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
     wire(M);
   }
 
+  /* status colour: compares achievement with how much of the month has passed */
+  function st(r) { if (r == null || !isFinite(r)) return ''; var p = paceInfo(), sh = p ? p.share : 1; return r >= sh ? 'good' : r >= sh * 0.75 ? 'warn' : 'bad'; }
+  function stAged(a, t) { if (a == null || a === '') return ''; return a <= t ? 'good' : a <= t * 1.5 ? 'warn' : 'bad'; }
+  function stEnd(x) { return x == null || !isFinite(x) ? '' : x >= 1 ? 'good' : x >= 0.75 ? 'warn' : 'bad'; }
+  function pbar(r) {
+    var p = paceInfo();
+    return '<div class="pbar"><i class="' + st(r) + '" style="width:' + (Math.max(0, Math.min(1, r || 0)) * 100).toFixed(1) + '%"></i>' + (p ? '<b style="left:' + (p.share * 100).toFixed(1) + '%"></b>' : '') + '</div>';
+  }
+  function legend() { return '<div class="legend"><span class="good">On pace or ahead</span><span class="warn">Slightly behind</span><span class="bad">Well behind</span></div>'; }
+
   function overview(M) {
     var u = U, k = u.kpi, p = paceInfo(), ro = u.model === 'Retail only', h = '';
     var rankTxt = u.rank ? ord(u.rank) + ' of ' + u.rankOf + (u.kind === 'region' ? ' regions' : ' territories') : '';
@@ -665,50 +704,100 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
     h += '<div class="headline"><div><div class="month">Overall milestone score</div><div class="score" style="margin-top:8px">' + pc(u.overall, 1) + '</div>' +
       '<div class="meta">' + (rankTxt ? '<span>' + rankTxt + '</span>' : '') + (prevTxt ? '<span>' + esc(prevTxt) + '</span>' : '') + '</div></div>';
     if (p) {
-      h += '<div><div class="month">Day ' + p.day + ' of ' + p.dim + '. ' + Math.round(p.share * 100) + '% of the month has passed.</div>' +
-        '<div class="track"><i style="width:' + (Math.min(1, ratio(k.rs) || 0) * 100).toFixed(1) + '%"></i><b style="left:' + (p.share * 100).toFixed(1) + '%"></b></div>' +
-        '<div class="small muted">Dark line: retail sales against target. Blue mark: where you should be by now.</div></div>';
+      h += '<div><div class="month">Month progress</div><div class="day">Day ' + p.day + ' of ' + p.dim + '</div>' +
+        '<div class="track"><i style="width:' + (p.share * 100).toFixed(1) + '%"></i></div>' +
+        '<div class="small muted">' + Math.round(p.share * 100) + '% of the month has passed, ' + (p.dim - p.day) + ' days left. In each section below, the bar shows progress to target and the thin black mark shows where it should be by today.</div></div>';
     } else h += '<div></div>';
     h += '</div>';
 
-    // three parts
     var rp = proj(k.rs);
     h += '<div class="parts">';
-    h += '<div class="part"><h3>Retail</h3><div class="big">' + n0(k.rs.a) + ' <span>of ' + n0(k.rs.t) + ' sales</span></div>' +
-      (rp ? '<p>On pace for about ' + n0(rp.end) + ' by month end (' + pc(k.rs.t ? rp.end / k.rs.t : null) + ')</p>' : '') +
+    h += '<div class="part"><h3>Retail</h3><div class="big">' + n0(k.rs.a) + ' <span>of ' + n0(k.rs.t) + ' sales</span></div>' + pbar(ratio(k.rs)) +
+      (rp && k.rs.t ? '<p>On pace for about ' + n0(rp.end) + ' by month end (<span class="' + stEnd(rp.end / k.rs.t) + '">' + pc(rp.end / k.rs.t) + '</span>)</p>' : '') +
       '<p>' + n0(k.as.a) + ' active shops of ' + n0(k.as.t) + ', ' + n0(k.ps.a) + ' productive of ' + n0(k.ps.t) + '</p>' +
       '<button class="open" data-go="rt"><a>Open retail</a></button></div>';
     if (!ro && k.fs) {
-      var fp = proj(k.fs);
-      h += '<div class="part"><h3>Foot soldiers</h3><div class="big">' + n0(k.fs.a) + ' <span>of ' + n0(k.fs.t) + ' sales</span></div>' +
-        (fp ? '<p>On pace for about ' + n0(fp.end) + ' by month end (' + pc(k.fs.t ? fp.end / k.fs.t : null) + ')</p>' : '') +
+      var fp = proj(k.fs), ag = k.aged, sa = stAged(ag.a, ag.t);
+      h += '<div class="part"><h3>Foot soldiers</h3><div class="big">' + n0(k.fs.a) + ' <span>of ' + n0(k.fs.t) + ' sales</span></div>' + pbar(ratio(k.fs)) +
+        (fp && k.fs.t ? '<p>On pace for about ' + n0(fp.end) + ' by month end (<span class="' + stEnd(fp.end / k.fs.t) + '">' + pc(fp.end / k.fs.t) + '</span>)</p>' : '') +
         '<p>' + n0(k.pfs.a) + ' productive FS of ' + n0(k.pfs.t) + ', ' + n0(k.ptl.a) + ' productive TL of ' + n0(k.ptl.t) + '</p>' +
         '<button class="open" data-go="fs"><a>Open foot soldiers</a></button></div>';
-      var ag = k.aged;
-      h += '<div class="part"><h3>Stock</h3><div class="big">' + pc(ag.a) + ' <span>aged</span></div>' +
-        '<p>Target ' + pc(ag.t) + ' or less' + (ag.stock ? '. ' + n0(ag.units) + ' of ' + n0(ag.stock) + ' devices are older than ' + P.agedDays + ' days' : '') + '</p>' +
+      h += '<div class="part"><h3>Stock</h3><div class="big ' + sa + '">' + pc(ag.a) + ' <span>aged</span></div>' +
+        '<div class="pbar"><i class="' + sa + '" style="width:' + (Math.min(1, ag.a || 0) * 100).toFixed(1) + '%"></i><b style="left:' + (ag.t * 100).toFixed(1) + '%"></b></div>' +
+        '<p>Target ' + pc(ag.t) + ' or less, shown by the black mark' + (ag.stock ? '. ' + n0(ag.units) + ' of ' + n0(ag.stock) + ' devices are older than ' + P.agedDays + ' days' : '') + '</p>' +
         (u.prev && u.prev.a.aged != null ? '<p>' + esc(P.prevMonth) + ': ' + pc(u.prev.a.aged) + '</p>' : '') +
         '<button class="open" data-go="st"><a>Open stock</a></button></div>';
     } else {
       h += '<div class="part"><h3>Model</h3><p>This is a retail only territory, so the score comes from the three retail KPIs alone.</p></div><div class="part"></div>';
     }
-    h += '</div>';
+    h += '</div>' + legend();
 
-    if (u.kind !== 'territory') h += teamTable(u);
+    if (u.kind !== 'territory') {
+      var ts = terrs(u);
+      h += leaders(ts, u.kind === 'country' ? 'Territory leaders in Uganda' : 'Territory leaders in ' + cap(u.name));
+      if (u.kind === 'country') h += rankTable('reg', P.units.filter(function (x) { return x.kind === 'region'; }), 'Regions ranked');
+      h += rankTable('ter', ts, u.kind === 'country' ? 'Territories ranked' : 'Territories in ' + cap(u.name) + ' ranked');
+    }
     if (u.comment) h += '<div class="note"><b>Note from Sales Operations.</b> ' + esc(u.comment) + '</div>';
     return h;
   }
 
-  function teamTable(u) {
-    var list = u.kind === 'country' ? P.units.filter(function (x) { return x.kind === 'region'; }) : terrs(u);
-    list = list.slice().sort(function (a, b) { return b.overall - a.overall; });
-    var h = '<section><div class="sechead"><div><h2>' + (u.kind === 'country' ? 'Regions' : 'Territories') + '</h2><div class="small muted">Select a row to open it.</div></div></div><div class="tw"><table><thead><tr><th>' + (u.kind === 'country' ? 'Region' : 'Territory') + '</th><th class="hm">' + (u.kind === 'country' ? 'RM' : 'ASM') + '</th><th class="n">Retail sales</th><th class="n hm">FS sales</th><th class="n hm">Aged stock</th><th class="n">Score</th></tr></thead><tbody>';
-    list.forEach(function (t) {
+  /* ---------- rankings for RM and full viewers ---------- */
+  var COLS = [
+    ['overall', 'Overall', 'Overall score'],
+    ['rs', 'Retail sales', 'Retail sales'], ['as', 'Active shops', 'Active shops'], ['ps', 'Productive shops', 'Productive shops'],
+    ['fs', 'FS sales', 'Foot soldier sales'], ['atl', 'Active TL', 'Active team leaders'], ['ptl', 'Productive TL', 'Productive team leaders'], ['pfs', 'Productive FS', 'Productive foot soldiers'],
+    ['aged', 'Aged stock', 'Aged stock, lowest wins']
+  ];
+  function colVal(t, key) {
+    if (key === 'overall') return t.overall;
+    var x = t.kpi[key]; if (!x) return null;
+    if (key === 'aged') return x.a == null || x.a === '' ? null : x.a;
+    return x.t ? x.a / x.t : null;
+  }
+  function better(key, a, b) { return key === 'aged' ? a < b : a > b; }
+  function leaderOf(list, key) {
+    var top = null, tv = null;
+    list.forEach(function (t) { var v = colVal(t, key); if (v == null) return; if (tv == null || better(key, v, tv)) { tv = v; top = t; } });
+    return { t: top, v: tv };
+  }
+  function leaders(list, title) {
+    var h = '<section><div class="sechead"><div><h2>' + esc(title) + '</h2><div class="small muted">Who leads each KPI, by share of target achieved.</div></div></div><div class="leaders">';
+    COLS.forEach(function (c) {
+      var L = leaderOf(list, c[0]); if (!L.t) return;
+      var x = L.t.kpi[c[0]];
+      var val = c[0] === 'overall' ? pc(L.v, 1) : c[0] === 'aged' ? pc(L.v) + ' aged' : pc(L.v) + ' (' + n0(x.a) + ' of ' + n0(x.t) + ')';
+      h += '<div class="leader"><div class="k">' + c[2] + '</div><div class="w">' + esc(cap(L.t.name)) + '</div><div class="v">' + val + '</div></div>';
+    });
+    return h + '</div></section>';
+  }
+  function rankTable(id, list, title) {
+    var S = ui.sort[id] || { key: 'overall' }, mode = ui.rankMode;
+    var rk = {};
+    list.slice().sort(function (a, b) { return b.overall - a.overall; }).forEach(function (t, i) { rk[t.key] = i + 1; });
+    var rows = list.slice().sort(function (a, b) {
+      var va = colVal(a, S.key), vb = colVal(b, S.key);
+      if (va == null && vb == null) return 0; if (va == null) return 1; if (vb == null) return -1;
+      return S.key === 'aged' ? va - vb : vb - va;
+    });
+    var W = {}; COLS.forEach(function (c) { W[c[0]] = leaderOf(list, c[0]).v; });
+    var isReg = list.length && list[0].kind === 'region';
+    var h = '<section><div class="sechead"><div><h2>' + esc(title) + '</h2><div class="small muted">Rank is by overall score. Select a column heading to sort by that KPI, or a row to open it. Underlined figures lead their column.</div></div>' +
+      '<div class="switch" data-rk="1"><button data-m="pct" class="' + (mode === 'pct' ? 'on' : '') + '">% achieved</button><button data-m="act" class="' + (mode === 'act' ? 'on' : '') + '">Actuals</button></div></div>';
+    h += '<div class="tw"><table class="rank"><thead><tr><th class="nm">' + (isReg ? 'Region' : 'Territory') + '</th>' +
+      COLS.map(function (c) { return '<th class="n' + (S.key === c[0] ? ' sorted' : '') + '" data-sort="' + id + '|' + c[0] + '">' + c[1] + (S.key === c[0] ? ' \u2193' : '') + '</th>'; }).join('') + '</tr></thead><tbody>';
+    rows.forEach(function (t) {
       var ro = t.model === 'Retail only';
-      h += '<tr class="go-row" data-k="' + esc(t.key) + '"><td>' + esc(cap(t.name)) + (ro ? '<span class="sub">retail only</span>' : '') + '</td><td class="hm">' + esc(cap(t.manager)) + '</td>' +
-        '<td class="n">' + n0(t.kpi.rs.a) + ' <span class="dim">/ ' + n0(t.kpi.rs.t) + '</span></td>' +
-        '<td class="n hm">' + (ro ? '<span class="dim">n/a</span>' : n0(t.kpi.fs.a) + ' <span class="dim">/ ' + n0(t.kpi.fs.t) + '</span>') + '</td>' +
-        '<td class="n hm">' + (ro ? '<span class="dim">n/a</span>' : pc(t.kpi.aged.a)) + '</td><td class="n"><b>' + pc(t.overall, 1) + '</b></td></tr>';
+      h += '<tr class="go-row" data-k="' + esc(t.key) + '"><td class="nm"><span class="rk' + (rk[t.key] <= 3 ? ' rk1' : '') + '">' + rk[t.key] + '</span>' + esc(cap(t.name)) + '</td>';
+      COLS.forEach(function (c) {
+        var v = colVal(t, c[0]), x = t.kpi[c[0]];
+        if (v == null) { h += '<td class="n dim">' + (ro && c[0] !== 'overall' ? 'n/a' : '\u2013') + '</td>'; return; }
+        var cls = c[0] === 'overall' ? '' : c[0] === 'aged' ? stAged(v, x.t) : st(v);
+        var txt = c[0] === 'overall' ? '<b>' + pc(v, 1) + '</b>' : c[0] === 'aged' ? pc(v) : mode === 'act' ? n0(x.a) + ' <span class="dim">/ ' + n0(x.t) + '</span>' : pc(v);
+        var win = W[c[0]] != null && v === W[c[0]] ? ' win' : '';
+        h += '<td class="n ' + cls + win + '"' + (x && c[0] !== 'aged' ? ' title="' + n0(x.a) + ' of ' + n0(x.t) + '"' : '') + '>' + txt + '</td>';
+      });
+      h += '</tr>';
     });
     return h + '</tbody></table></div></section>';
   }
@@ -721,10 +810,10 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
       var x = k[key]; if (!x) return;
       var w = W[key] || 0; tot += x.s || 0; totW += w;
       if (key === 'aged') {
-        h += '<tr><td>Aged stock share<span class="sub">lower is better</span></td><td class="n">' + pc(x.t) + ' or less</td><td class="n">' + pc(x.a) + '</td><td class="n">' + (x.a == null ? '–' : x.a <= x.t ? 'Within target' : 'Above target') + '</td>' +
+        h += '<tr><td>Aged stock share<span class="sub">lower is better</span></td><td class="n">' + pc(x.t) + ' or less</td><td class="n">' + pc(x.a) + '</td><td class="n ' + stAged(x.a, x.t) + '">' + (x.a == null ? '–' : x.a <= x.t ? 'Within target' : 'Above target') + '</td>' +
           (hasPrev ? '<td class="n hm dim">' + pc(u.prev.a.aged) + '</td>' : '') + '<td class="n"><b>' + pc(x.s, 1) + '</b> <span class="dim hm">of ' + pc(w) + '</span></td></tr>';
       } else {
-        h += '<tr><td>' + names[i] + '</td><td class="n">' + n0(x.t) + '</td><td class="n"><b>' + n0(x.a) + '</b></td><td class="n">' + pc(ratio(x)) + '</td>' +
+        h += '<tr><td>' + names[i] + '</td><td class="n">' + n0(x.t) + '</td><td class="n"><b>' + n0(x.a) + '</b></td><td class="n ' + st(ratio(x)) + '">' + pc(ratio(x)) + '</td>' +
           (hasPrev ? '<td class="n hm dim">' + n0(u.prev.a[key]) + '</td>' : '') + '<td class="n"><b>' + pc(x.s, 1) + '</b> <span class="dim hm">of ' + pc(w) + '</span></td></tr>';
       }
     });
@@ -743,10 +832,18 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
     if (!daily.length) return '<div class="empty">No sales in this upload yet.</div>';
     var pts = daily;
     if (mode === 'w') {
-      var wk = {};
-      daily.forEach(function (d) { var day = +d[0].slice(8, 10), w = Math.ceil(day / 7); if (w > 5) w = 5; wk[w] = (wk[w] || 0) + d[1]; });
-      var mon = new Date(daily[0][0] + 'T00:00:00').toLocaleString('en-GB', { month: 'short' });
-      pts = Object.keys(wk).sort().map(function (w) { var a = (w - 1) * 7 + 1, b = w == 5 ? 31 : w * 7; return [a + ' to ' + b + ' ' + mon, wk[w]]; });
+      // weeks run Monday to Sunday; the first and last week are cut at the month edges
+      var wk = {}, order = [];
+      var first = new Date(daily[0][0].slice(0, 8) + '01T00:00:00'), dimW = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+      var mon = first.toLocaleString('en-GB', { month: 'short' });
+      daily.forEach(function (d) {
+        var dt = new Date(d[0] + 'T00:00:00'), day = dt.getDate(), back = (dt.getDay() + 6) % 7; // days since Monday
+        var a = Math.max(1, day - back), b = Math.min(dimW, day - back + 6);
+        var key = a + '|' + b;
+        if (!(key in wk)) { wk[key] = 0; order.push(key); }
+        wk[key] += d[1];
+      });
+      pts = order.map(function (k2) { var ab = k2.split('|'); return [(ab[0] === ab[1] ? ab[0] : ab[0] + ' to ' + ab[1]) + ' ' + mon, wk[k2]]; });
     }
     var max = Math.max.apply(null, pts.map(function (d) { return d[1]; })), many = pts.length > 20;
     var h = '<div class="chart">' + pts.map(function (d, i) {
@@ -757,7 +854,7 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
       return '<span>' + (mode === 'w' || pts.length <= 16 || i % 3 === 0 || i === pts.length - 1 ? esc(lab) : '') + '</span>';
     }).join('') + '</div>';
     var tot = daily.reduce(function (s, d) { return s + d[1]; }, 0);
-    return h + '<p class="small muted" style="margin-top:8px">' + n0(tot) + ' sales over ' + daily.length + ' selling days, ' + (tot / daily.length).toFixed(1) + ' a day on average. The blue bar is the latest ' + (mode === 'w' ? 'week' : 'day') + '.</p>';
+    return h + '<p class="small muted" style="margin-top:8px">' + n0(tot) + ' sales over ' + daily.length + ' selling days, ' + (tot / daily.length).toFixed(1) + ' a day on average. The blue bar is the latest ' + (mode === 'w' ? 'week (weeks run Monday to Sunday)' : 'day') + '.</p>';
   }
   function switcher(id, mode) { return '<div class="switch" data-sw="' + id + '"><button data-m="d" class="' + (mode === 'd' ? 'on' : '') + '">Daily</button><button data-m="w" class="' + (mode === 'w' ? 'on' : '') + '">Weekly</button></div>'; }
   function limitRows(id, rows, n) { return ui.showAll[id] ? rows : rows.slice(0, n || 25); }
@@ -765,7 +862,7 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
 
   function retail(M) {
     var k = U.kpi, A = P.th.activeShop, Pr = P.th.prodShop, h = '';
-    h += '<section><h2>Retail KPIs</h2>' + kpiTable(['rs', 'as', 'ps'], ['Retail sales', 'Active shops (' + A + '+ sales)', 'Productive shops (' + Pr + '+ sales)']) + paceLine(k.rs, 'retail sales') + '</section>';
+    h += '<section><h2>Retail KPIs</h2>' + kpiTable(['rs', 'as', 'ps'], ['Retail sales', 'Active shops (' + A + '+ sales)', 'Productive shops (' + Pr + '+ sales)']) + paceLine(k.rs, 'retail sales') + legend() + '</section>';
     h += '<section><div class="sechead"><h2>Retail sales by ' + (ui.rtMode === 'w' ? 'week' : 'day') + '</h2>' + switcher('rt', ui.rtMode) + '</div>' + chart(M.rdaily, ui.rtMode) +
       (M.brands.length ? '<p class="mix">Brand mix: ' + M.brands.map(function (b) { var t = M.brands.reduce(function (s, x) { return s + x[1]; }, 0); return cap(b[0]) + ' ' + pc(b[1] / t); }).join(', ') + '</p>' : '') + '</section>';
 
@@ -786,7 +883,7 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
       var lost = ui.shopF === 'lost';
       h += '<div class="tw"><table><thead><tr><th>Shop</th>' + (M.multi ? '<th class="hm">Territory</th>' : '') + '<th class="hm">Dealer</th><th class="n">' + (lost ? esc(P.prevMonth) + ' sales' : 'Sales') + '</th><th class="n">' + (lost ? 'This month' : 'Next step') + '</th></tr></thead><tbody>' +
         limitRows('shops', list).map(function (s) {
-          var nx = lost ? '0' : s.n >= Pr ? '<span class="dim">Productive</span>' : s.n >= A ? (Pr - s.n) + ' to productive' : (A - s.n) + ' to active';
+          var nx = lost ? '<span class="tg bad">0 this month</span>' : s.n >= Pr ? '<span class="tg good">Productive</span>' : s.n >= A ? '<span class="tg">' + (Pr - s.n) + ' to productive</span>' : '<span class="tg warn">' + (A - s.n) + ' to active</span>';
           return '<tr><td>' + esc(s.name) + '</td>' + (M.multi ? '<td class="hm">' + esc(cap(s.t)) + '</td>' : '') + '<td class="hm">' + esc(s.dealer || '–') + '</td><td class="n"><b>' + (lost ? s.prev : s.n) + '</b></td><td class="n">' + nx + '</td></tr>';
         }).join('') + '</tbody></table></div>' + moreBtn('shops', list.length);
     }
@@ -795,7 +892,7 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
 
   function footSoldiers(M) {
     var k = U.kpi, th = P.th, h = '';
-    h += '<section><h2>Foot soldier KPIs</h2>' + kpiTable(['fs', 'atl', 'ptl', 'pfs'], ['Foot soldier sales', 'Active team leaders (' + th.activeTL + '+ selling FS)', 'Productive team leaders (' + th.prodTL + '+ sales)', 'Productive foot soldiers (' + th.prodFS + '+ sales)']) + paceLine(k.fs, 'foot soldier sales') + '</section>';
+    h += '<section><h2>Foot soldier KPIs</h2>' + kpiTable(['fs', 'atl', 'ptl', 'pfs'], ['Foot soldier sales', 'Active team leaders (' + th.activeTL + '+ selling FS)', 'Productive team leaders (' + th.prodTL + '+ sales)', 'Productive foot soldiers (' + th.prodFS + '+ sales)']) + paceLine(k.fs, 'foot soldier sales') + legend() + '</section>';
     h += '<section><div class="sechead"><h2>Foot soldier sales by ' + (ui.fsMode === 'w' ? 'week' : 'day') + '</h2>' + switcher('fs', ui.fsMode) + '</div>' + chart(M.fdaily, ui.fsMode) + '</section>';
 
     h += '<section><div class="sechead"><div><h2>Team leaders</h2><div class="small muted">Active needs ' + th.activeTL + ' foot soldiers selling. Productive needs ' + th.prodTL + ' sales.</div></div></div>';
@@ -803,8 +900,8 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
     else h += '<div class="tw"><table><thead><tr><th>Team leader</th>' + (M.multi ? '<th class="hm">Territory</th>' : '') + '<th class="n">Selling FS</th><th class="n">Sales</th><th class="n">Active</th><th class="n">Productive</th></tr></thead><tbody>' +
       limitRows('tl', M.tl).map(function (t) {
         return '<tr><td>' + esc(t.name) + '</td>' + (M.multi ? '<td class="hm">' + esc(cap(t.t)) + '</td>' : '') + '<td class="n">' + t.sellers + '</td><td class="n"><b>' + t.n + '</b></td>' +
-          '<td class="n">' + (t.sellers >= th.activeTL ? 'Yes' : '<span class="dim">' + (th.activeTL - t.sellers) + ' FS to go</span>') + '</td>' +
-          '<td class="n">' + (t.n >= th.prodTL ? 'Yes' : '<span class="dim">' + (th.prodTL - t.n) + ' sales to go</span>') + '</td></tr>';
+          '<td class="n">' + (t.sellers >= th.activeTL ? '<span class="tg good">Active</span>' : '<span class="tg warn">' + (th.activeTL - t.sellers) + ' FS to go</span>') + '</td>' +
+          '<td class="n">' + (t.n >= th.prodTL ? '<span class="tg good">Productive</span>' : '<span class="tg">' + (th.prodTL - t.n) + ' sales to go</span>') + '</td></tr>';
       }).join('') + '</tbody></table></div>' + moreBtn('tl', M.tl.length);
     h += '</section>';
 
@@ -821,14 +918,14 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
     if (!list.length) h += '<div class="empty">No foot soldiers in this group.</div>';
     else h += '<div class="tw"><table><thead><tr><th>Foot soldier</th><th class="hm">Team leader</th>' + (M.multi ? '<th class="hm">Territory</th>' : '') + '<th class="n">Sales</th><th class="n">Next step</th></tr></thead><tbody>' +
       limitRows('fs', list).map(function (f) {
-        return '<tr><td>' + esc(f.name) + '</td><td class="hm">' + esc(f.tl || '–') + '</td>' + (M.multi ? '<td class="hm">' + esc(cap(f.t)) + '</td>' : '') + '<td class="n"><b>' + f.n + '</b></td><td class="n">' + (f.n >= th.prodFS ? '<span class="dim">Productive</span>' : (th.prodFS - f.n) + ' to productive') + '</td></tr>';
+        return '<tr><td>' + esc(f.name) + '</td><td class="hm">' + esc(f.tl || '–') + '</td>' + (M.multi ? '<td class="hm">' + esc(cap(f.t)) + '</td>' : '') + '<td class="n"><b>' + f.n + '</b></td><td class="n">' + (f.n >= th.prodFS ? '<span class="tg good">Productive</span>' : '<span class="tg">' + (th.prodFS - f.n) + ' to productive</span>') + '</td></tr>';
       }).join('') + '</tbody></table></div>' + moreBtn('fs', list.length);
     return h + '</section>';
   }
 
   function stock(M) {
     var ag = U.kpi.aged, h = '';
-    h += '<section><div class="headline" style="padding-top:0;border-bottom:0;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)"><div><div class="month">Aged stock share</div><div class="score" style="margin-top:8px">' + pc(ag.a) + '</div>' +
+    h += '<section><div class="headline" style="padding-top:0;border-bottom:0;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)"><div><div class="month">Aged stock share</div><div class="score ' + stAged(ag.a, ag.t) + '" style="margin-top:8px">' + pc(ag.a) + '</div>' +
       '<div class="meta"><span>Target ' + pc(ag.t) + ' or less</span>' + (U.prev && U.prev.a.aged != null ? '<span>' + esc(P.prevMonth) + ': ' + pc(U.prev.a.aged) + '</span>' : '') + '</div></div>' +
       '<div class="lead">' + (ag.stock ? n0(ag.units) + ' of ' + n0(ag.stock) + ' devices in trade have been there more than ' + P.agedDays + ' days.' : 'No stock count in this upload.') +
       (ag.a != null && ag.stock ? (ag.a > ag.t ? ' To reach target, aged devices need to come down to about ' + n0(ag.t * ag.stock) + '.' : ' This is within target.') : '') + '</div></div></section>';
@@ -842,7 +939,7 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
     if (U.kind !== 'territory') {
       var list = terrs(U).filter(function (t) { return t.model !== 'Retail only'; }).sort(function (a, b) { return (b.kpi.aged.a || 0) - (a.kpi.aged.a || 0); });
       h += '<section><h2>By territory</h2><div class="tw"><table><thead><tr><th>Territory</th><th class="n">Devices</th><th class="n">Aged</th><th class="n">Aged share</th></tr></thead><tbody>' +
-        list.map(function (t) { var a = t.kpi.aged; return '<tr class="go-row" data-k="' + esc(t.key) + '"><td>' + esc(cap(t.name)) + '</td><td class="n">' + n0(a.stock) + '</td><td class="n">' + n0(a.units) + '</td><td class="n"><b>' + pc(a.a) + '</b></td></tr>'; }).join('') + '</tbody></table></div></section>';
+        list.map(function (t) { var a = t.kpi.aged; return '<tr class="go-row" data-k="' + esc(t.key) + '"><td>' + esc(cap(t.name)) + '</td><td class="n">' + n0(a.stock) + '</td><td class="n">' + n0(a.units) + '</td><td class="n ' + stAged(a.a, a.t) + '"><b>' + pc(a.a) + '</b></td></tr>'; }).join('') + '</tbody></table></div></section>';
     }
     return h;
   }
@@ -853,6 +950,8 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
     Array.prototype.forEach.call(pane.querySelectorAll('tr.go-row'), function (r) { r.onclick = function () { tab = 'ov'; open(r.dataset.k); window.scrollTo({ top: 0, behavior: 'smooth' }); }; });
     Array.prototype.forEach.call(pane.querySelectorAll('[data-sw] button'), function (b) { b.onclick = function () { ui[b.parentNode.dataset.sw + 'Mode'] = b.dataset.m; render(); }; });
     Array.prototype.forEach.call(pane.querySelectorAll('select[data-f]'), function (s) { s.onchange = function () { ui[s.dataset.f] = s.value; ui.showAll = {}; render(); }; });
+    Array.prototype.forEach.call(pane.querySelectorAll('[data-sort]'), function (th) { th.onclick = function () { var a = th.dataset.sort.split('|'); ui.sort[a[0]] = { key: a[1] }; render(); }; });
+    Array.prototype.forEach.call(pane.querySelectorAll('[data-rk] button'), function (b) { b.onclick = function () { ui.rankMode = b.dataset.m; render(); }; });
     Array.prototype.forEach.call(pane.querySelectorAll('[data-more]'), function (b) { b.onclick = function () { ui.showAll[b.dataset.more] = 1; render(); }; });
   }
 })();
