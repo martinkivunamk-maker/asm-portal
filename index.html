@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <title>Milestone Performance View</title>
 <style>
 :root{
@@ -106,6 +108,23 @@ td.win{font-weight:700}
 .parts.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .part .cmp{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);font-size:13.5px;color:var(--ink-2)}
 .kpisel{width:100%;margin:0 0 10px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;align-items:end;background:#F4F7FC;color:var(--ink);border:1px solid #E3E9F3;border-radius:18px;padding:26px 28px;margin-top:26px}
+.hl{font-size:13px;color:var(--muted)}
+.hv{font-size:56px;font-weight:600;letter-spacing:-.03em;line-height:1;margin:8px 0 10px;font-variant-numeric:tabular-nums}
+.hmt{display:flex;justify-content:space-between;gap:6px 18px;flex-wrap:wrap;font-size:13.5px;color:var(--ink-2)}
+.hs .hmt{justify-content:flex-start}
+.hd{font-size:22px;font-weight:600;margin:4px 0 10px}
+.ht{height:8px;background:#DFE6F2;border-radius:4px;overflow:hidden;margin-bottom:8px}
+.ht i{display:block;height:100%;background:var(--blue);border-radius:4px}
+.cds{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:16px}
+.cd{border:1px solid var(--line);border-radius:16px;padding:16px 18px;min-width:0;background:#fff}
+.cdh{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13.5px;color:var(--muted);margin-bottom:6px}
+.cd .big{font-size:28px}
+.cd p{font-size:13.5px;color:var(--ink-2);margin-top:6px}
+.cd .cmp{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);font-size:13px}
+.pl{font-size:11.5px;padding:2px 9px;border-radius:10px;white-space:nowrap;background:var(--soft);color:var(--ink-2)}
+.pl.good{background:var(--good-bg);color:var(--good)}.pl.warn{background:var(--warn-bg);color:var(--warn)}.pl.bad{background:var(--bad-bg);color:var(--bad)}
+
 .part{padding:26px 24px 26px 0;min-width:0}
 .part+.part{padding-left:24px;border-left:1px solid var(--line)}
 .part h3{font-size:13px;font-weight:600;color:var(--muted);margin-bottom:10px}
@@ -173,6 +192,10 @@ footer .page{padding-top:22px;padding-bottom:28px;font-size:13px;color:var(--mut
 @media (max-width:820px){
   header{padding:0 18px;height:58px}.page{padding:0 18px}
   .mark{font-size:16px}
+  .hero{grid-template-columns:1fr;gap:18px;padding:20px 18px;border-radius:16px;margin-top:18px}
+  .hv{font-size:46px}
+  .cds{grid-template-columns:1fr;gap:10px}
+  .cd{padding:14px 16px}
   .parts,.parts.two{grid-template-columns:1fr}
   .parts .part,.parts .part:nth-child(odd),.parts .part+.part{padding:20px 0;border-left:0;border-top:1px solid var(--line)}
   .parts .part:first-child{border-top:0}
@@ -239,6 +262,7 @@ footer .page{padding-top:22px;padding-bottom:28px;font-size:13px;color:var(--mut
       <button data-t="rt">Retail</button>
       <button data-t="fs">Foot soldiers</button>
       <button data-t="st">Stock</button>
+      <button data-t="ac">Actions</button>
     </nav>
     <div id="pane"></div>
   </div>
@@ -580,7 +604,9 @@ var PortalCore = (function () {
     return p.length === 1 ? p[0] : p[0] + '.' + p[p.length - 1];
   }
   // Returns [{username, name, role, scopes, label}] from Mapping plus extra logins
-  function buildLogins(model, extras) {
+  // opts.endings: map of base username -> short random ending (optional)
+  function buildLogins(model, extras, opts) {
+    var endings = (opts && opts.endings) || null;
     var byName = {}, out = [];
     function add(name, role, scope) {
       var key = role + '|' + name;
@@ -593,13 +619,14 @@ var PortalCore = (function () {
     out.forEach(function (l) {
       var base = slugName(l.name) + (l.role === 'RM' ? '.rm' : ''), u = base, i = 2;
       while (used[u]) u = base + i++;
-      used[u] = 1; l.username = u;
+      used[u] = 1; l.base = u;
+      if (endings) { if (!endings[u]) endings[u] = randEnding(); l.username = u + '.' + endings[u]; } else l.username = u;
     });
     (extras || []).forEach(function (e) {
       if (!e.username) return;
       var u = e.username.toLowerCase().trim();
       if (used[u]) return; used[u] = 1;
-      out.push({ username: u, name: up(e.name || e.username), role: 'ALL', scopes: ['UGANDA'], extra: true });
+      out.push({ username: u, base: u, name: up(e.name || e.username), role: 'ALL', scopes: ['UGANDA'], extra: true });
     });
     out.forEach(function (l) { l.label = l.role === 'ALL' ? 'All Uganda' : l.scopes.join(', '); });
     return out;
@@ -652,11 +679,14 @@ var PortalCore = (function () {
       return JSON.parse(new TextDecoder().decode(pt));
     } catch (err) { return null; }
   }
-  function genPassword() {
-    var a = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint32Array(10)), s = '';
-    for (var i = 0; i < 10; i++) s += a[r[i] % a.length];
+  function randStr(alpha, n) {
+    var r = crypto.getRandomValues(new Uint32Array(n)), s = '';
+    for (var i = 0; i < n; i++) s += alpha[r[i] % alpha.length];
     return s;
   }
+  // 10 characters for ASMs and RMs; full Uganda viewers get 16
+  function genPassword(len) { return randStr('abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', len || 10); }
+  function randEnding() { return randStr('abcdefghjkmnpqrstuvwxyz23456789', 2); }
   async function buildDataFile(model, logins, passwords, onProgress) {
     var builtAt = new Date().toISOString(), entries = {}, n = 0;
     for (var i = 0; i < logins.length; i++) {
@@ -724,7 +754,26 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
     } finally { $('goBtn').disabled = false; $('goBtn').textContent = 'Sign in'; }
   });
   function fail(m) { $('err').textContent = m; $('err').style.display = 'block'; }
-  $('out').onclick = function () { P = U = null; $('app').classList.add('hide'); $('who').classList.add('hide'); $('signin').classList.remove('hide'); window.scrollTo(0, 0); };
+  /* sign out wipes every figure from the page, not just hides it */
+  function signOut(msg) {
+    P = U = null;
+    ui = { rtMode: 'd', fsMode: 'd', shopF: 'all', fsF: 'all', showAll: {}, sort: {}, rankMode: {}, sel: {} };
+    $('pane').innerHTML = ''; $('view').innerHTML = '';
+    ['title', 'by', 'period', 'foot', 'whoName'].forEach(function (id) { $(id).textContent = ''; });
+    $('app').classList.add('hide'); $('who').classList.add('hide'); $('signin').classList.remove('hide');
+    $('p').value = '';
+    if (msg) { $('err').textContent = msg; $('err').style.display = 'block'; } else $('err').style.display = 'none';
+    window.scrollTo(0, 0);
+  }
+  $('out').onclick = function () { signOut(); };
+
+  /* automatic sign out after 15 minutes without activity, also when the phone was locked or the tab hidden */
+  var IDLE_MS = 15 * 60 * 1000, lastActive = Date.now();
+  function touch() { lastActive = Date.now(); }
+  ['click', 'keydown', 'touchstart', 'scroll', 'mousemove'].forEach(function (ev) { window.addEventListener(ev, touch, { passive: true }); });
+  function idleCheck() { if (P && Date.now() - lastActive > IDLE_MS) signOut('You were signed out after 15 minutes without activity. Sign in again to continue.'); }
+  setInterval(idleCheck, 30000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) idleCheck(); });
 
   Array.prototype.forEach.call($('tabs').children, function (b) { b.onclick = function () { setTab(b.dataset.t); }; });
   function setTab(t) {
@@ -734,7 +783,7 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
   }
 
   function start(pl) {
-    P = pl;
+    P = pl; touch();
     $('signin').classList.add('hide'); $('app').classList.remove('hide'); $('who').classList.remove('hide');
     $('whoName').textContent = cap(P.user.name);
     $('foot').textContent = 'Sales Operations · updated ' + new Date(P.builtAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -801,6 +850,7 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
     if (tab === 'ov') h = overview(M);
     else if (tab === 'rt') h = retail(M);
     else if (tab === 'fs') h = footSoldiers(M);
+    else if (tab === 'ac') h = actions(M);
     else h = stock(M);
     $('pane').innerHTML = h;
     wire(M);
@@ -836,9 +886,13 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
     }
     return '<p class="cmp">' + t + '</p>';
   }
-  function salesPart(title, k, prevVal, extra) {
-    var x = proj(k), h = '<div class="part"><h3>' + title + '</h3><div class="big">' + n0(k.a) + ' <span>of ' + n0(k.t) + '</span></div>' + pbar(ratio(k));
-    if (x && k.t) h += '<p>On pace for about ' + n0(x.end) + ' by month end (<span class="' + stEnd(x.end / k.t) + '">' + pc(x.end / k.t) + '</span> of target)</p>';
+  var PILL = { good: 'On pace', warn: 'Slightly behind', bad: 'Behind' };
+  function pill(cls, txt) { return cls ? '<span class="pl ' + cls + '">' + (txt || PILL[cls]) + '</span>' : ''; }
+  /* one card per area: label and status, big figure, bar with today's mark, short notes, last month */
+  function salesCard(title, k, prevVal, extra) {
+    var x = proj(k), r = ratio(k), c = st(r);
+    var h = '<div class="cd"><div class="cdh"><span>' + title + '</span>' + pill(c) + '</div><div class="big">' + n0(k.a) + ' <span>of ' + n0(k.t) + '</span></div>' + pbar(r);
+    if (x && k.t) h += '<p>On pace for about <b>' + n0(x.end) + '</b> by month end (<span class="' + stEnd(x.end / k.t) + '">' + pc(x.end / k.t) + '</span> of target)</p>';
     if (extra) h += '<p>' + extra + '</p>';
     return h + vsPrev(x ? x.end : null, prevVal) + '</div>';
   }
@@ -847,30 +901,29 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
     var u = U, k = u.kpi, p = paceInfo(), ro = u.model === 'Retail only', h = '';
     var rankTxt = u.rank ? ord(u.rank) + ' of ' + u.rankOf + (u.kind === 'region' ? ' regions' : ' territories') : '';
     var prevTxt = u.prev ? P.prevMonth + ' final: ' + pc(u.prev.overall, 1) : '';
-    h += '<div class="headline"><div><div class="month">Overall milestone score</div><div class="score" style="margin-top:8px">' + pc(u.overall, 1) + '</div>' +
-      '<div class="meta">' + (rankTxt ? '<span>' + rankTxt + '</span>' : '') + (prevTxt ? '<span>' + esc(prevTxt) + '</span>' : '') + '</div></div>';
-    if (p) {
-      h += '<div><div class="month">Month progress</div><div class="day">Day ' + p.day + ' of ' + p.dim + '</div>' +
-        '<div class="track"><i style="width:' + (p.share * 100).toFixed(1) + '%"></i></div>' +
-        '<div class="small muted">' + Math.round(p.share * 100) + '% of the month has passed, ' + (p.dim - p.day) + ' days left. In each section below, the bar shows progress to target and the thin black mark shows where it should be by today.</div></div>';
-    } else h += '<div></div>';
+    // blue score card
+    h += '<div class="hero"><div class="hs"><div class="hl">Overall milestone score</div><div class="hv">' + pc(u.overall, 1) + '</div>' +
+      '<div class="hmt">' + (rankTxt ? '<span>' + rankTxt + '</span>' : '') + (prevTxt ? '<span>' + esc(prevTxt) + '</span>' : '') + '</div></div>';
+    if (p) h += '<div class="hp"><div class="hl">Month progress</div><div class="hd">Day ' + p.day + ' of ' + p.dim + '</div>' +
+      '<div class="ht"><i style="width:' + (p.share * 100).toFixed(1) + '%"></i></div>' +
+      '<div class="hmt"><span>' + Math.round(p.share * 100) + '% of the month gone</span><span>' + (p.dim - p.day) + ' days left</span></div></div>';
     h += '</div>';
 
-    var A = P.th.activeShop, activeFS = M.fs.filter(function (f) { return f.n >= 2; }).length;
-    h += '<div class="parts' + (ro ? ' two' : '') + '">';
-    h += salesPart('Total sales' + (ro ? '' : ', retail and FS'), totalK(u), totalPrev(u));
-    h += salesPart('Retail sales', k.rs, u.prev ? u.prev.a.rs : null,
-      n0(M.shops.length) + ' selling shops, ' + n0(k.as.a) + ' active of ' + n0(k.as.t) + ', ' + n0(k.ps.a) + ' productive of ' + n0(k.ps.t));
+    var activeFS = M.fs.filter(function (f) { return f.n >= 2; }).length;
+    h += '<div class="cds">';
+    h += salesCard('Total sales', totalK(u), totalPrev(u));
+    h += salesCard('Retail sales', k.rs, u.prev ? u.prev.a.rs : null,
+      n0(M.shops.length) + ' selling shops · ' + n0(k.as.a) + ' active of ' + n0(k.as.t) + ' · ' + n0(k.ps.a) + ' productive of ' + n0(k.ps.t));
     if (!ro && k.fs) {
-      h += salesPart('Foot soldier sales', k.fs, u.prev ? u.prev.a.fs : null,
-        n0(M.fs.length) + ' selling FS, ' + n0(activeFS) + ' active, ' + n0(k.pfs.a) + ' productive of ' + n0(k.pfs.t));
+      h += salesCard('Foot soldier sales', k.fs, u.prev ? u.prev.a.fs : null,
+        n0(M.fs.length) + ' selling FS · ' + n0(activeFS) + ' active · ' + n0(k.pfs.a) + ' productive of ' + n0(k.pfs.t));
       var ag = k.aged, sa = stAged(ag.a, ag.t);
-      h += '<div class="part"><h3>Aged stock</h3><div class="big ' + sa + '">' + pc(ag.a) + ' <span>aged</span></div>' +
+      h += '<div class="cd"><div class="cdh"><span>Aged stock</span>' + pill(sa, ag.a == null ? '' : ag.a <= ag.t ? 'Within target' : 'Above ' + pc(ag.t)) + '</div><div class="big">' + pc(ag.a) + ' <span>aged</span></div>' +
         '<div class="pbar"><i class="' + sa + '" style="width:' + (Math.min(1, ag.a || 0) * 100).toFixed(1) + '%"></i><b style="left:' + (ag.t * 100).toFixed(1) + '%"></b></div>' +
-        '<p>Target ' + pc(ag.t) + ' or less, shown by the black mark' + (ag.stock ? '. ' + n0(ag.units) + ' of ' + n0(ag.stock) + ' devices are older than ' + P.agedDays + ' days' : '') + '</p>' +
+        '<p>Target ' + pc(ag.t) + ' or less (black mark)' + (ag.stock ? '. ' + n0(ag.units) + ' of ' + n0(ag.stock) + ' devices are older than ' + P.agedDays + ' days' : '') + '</p>' +
         (u.prev && u.prev.a.aged != null ? '<p class="cmp">' + esc(P.prevMonth) + ' final: ' + pc(u.prev.a.aged) + '</p>' : '') + '</div>';
     }
-    h += '</div>' + legend();
+    h += '</div><p class="small muted" style="margin-top:10px">Each bar is progress to target. The thin black mark is where it should be by today.</p>';
     if (ro) h += '<p class="small muted" style="margin-top:8px">Retail only territory: the score comes from the three retail KPIs alone.</p>';
 
     if (u.kind !== 'territory') {
@@ -1071,7 +1124,7 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
     var k = U.kpi, A = P.th.activeShop, Pr = P.th.prodShop, h = '';
     h += '<section><h2>Retail KPIs</h2>' + kpiTable([['rs', 'Retail sales'], [cnt('ss', M.shops.length), 'Selling shops (1+ sale)'], ['as', 'Active shops (' + A + '+ sales)'], ['ps', 'Productive shops (' + Pr + '+ sales)']]) + paceLine(k.rs, 'retail sales') + legend() + '</section>';
     h += '<section><div class="sechead"><h2>Retail sales by ' + (ui.rtMode === 'w' ? 'week' : 'day') + '</h2>' + switcher('rt', ui.rtMode) + '</div>' + chart(M.rdaily, ui.rtMode, 'rt') +
-      (M.brands.length ? '<p class="mix">Brand mix: ' + M.brands.map(function (b) { var t = M.brands.reduce(function (s, x) { return s + x[1]; }, 0); return cap(b[0]) + ' ' + pc(b[1] / t); }).join(', ') + '</p>' : '') + '</section>';
+      (M.brands.length ? '<p class="mix">Brand mix: ' + M.brands.map(function (b) { var t = M.brands.reduce(function (s, x) { return s + x[1]; }, 0); return esc(cap(b[0])) + ' ' + pc(b[1] / t); }).join(', ') + '</p>' : '') + '</section>';
 
     var groups = {
       all: ['All shops that sold', M.shops],
@@ -1128,6 +1181,101 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
         return '<tr><td>' + esc(f.name) + '</td><td class="hm">' + esc(f.tl || '–') + '</td>' + (M.multi ? '<td class="hm">' + esc(cap(f.t)) + '</td>' : '') + '<td class="n"><b>' + f.n + '</b></td><td class="n">' + (f.n >= th.prodFS ? '<span class="tg good">Productive</span>' : '<span class="tg">' + (th.prodFS - f.n) + ' to productive</span>') + '</td></tr>';
       }).join('') + '</tbody></table></div>' + moreBtn('fs', list.length);
     return h + '</section>';
+  }
+
+  /* ---------- Actions: worked out from the figures ---------- */
+  function actions(M) {
+    var u = U, k = u.kpi, p = paceInfo(), ro = u.model === 'Retail only', th = P.th, A = th.activeShop, Pr = th.prodShop;
+    var W = ro ? P.weights.retail : P.weights.full, left = p ? Math.max(1, p.dim - p.day) : null, h = '';
+    h += '<section><p class="lead">Suggestions worked out from this month\u2019s figures. They show where the most score is still available and the quickest ways to move it.</p></section>';
+
+    // 1. where to focus: score points still available per scored KPI
+    var names = { rs: 'Retail sales', as: 'Active shops', ps: 'Productive shops', fs: 'Foot soldier sales', atl: 'Active team leaders', ptl: 'Productive team leaders', pfs: 'Productive foot soldiers', aged: 'Aged stock' };
+    var keys = ro ? ['rs', 'as', 'ps'] : ['rs', 'as', 'ps', 'fs', 'atl', 'ptl', 'pfs', 'aged'];
+    var gaps = keys.filter(function (key) { return k[key]; }).map(function (key) {
+      var x = k[key], w = W[key] || 0;
+      return { key: key, w: w, left: Math.max(0, w - (x.s || 0)), x: x };
+    }).filter(function (g) { return g.left > 0.0005; }).sort(function (a, b) { return b.left - a.left; }).slice(0, 3);
+    function need(g) {
+      var x = g.x, key = g.key;
+      if (key === 'aged') {
+        var clear = x.stock ? Math.max(0, Math.ceil(x.units - x.t * x.stock)) : null;
+        return clear != null ? 'Clear about <b>' + n0(clear) + '</b> aged devices (sell, move or return) to get within ' + pc(x.t) + '.' : 'Bring aged stock down to ' + pc(x.t) + ' or less.';
+      }
+      var gap = Math.max(0, (x.t || 0) - (x.a || 0));
+      if (key === 'rs' || key === 'fs') return '<b>' + n0(gap) + '</b> more sales to target' + (left ? ', about <b>' + n0(Math.ceil(gap / left)) + '</b> a day for ' + left + ' days.' : '.');
+      if (key === 'as') { var one = M.shops.filter(function (s) { return s.n === A - 1; }).length; return '<b>' + n0(gap) + '</b> more shops need ' + A + '+ sales.' + (one ? ' ' + one + ' shop' + (one === 1 ? ' is' : 's are') + ' one sale away.' : '') + (P.prevMonth && M.lost.length ? ' ' + M.lost.length + ' shops that sold in ' + esc(P.prevMonth) + ' have not sold yet.' : ''); }
+      if (key === 'ps') { var near = M.shops.filter(function (s) { return s.n >= Pr - 3 && s.n < Pr; }).length; return '<b>' + n0(gap) + '</b> more shops need ' + Pr + '+ sales.' + (near ? ' ' + near + ' shop' + (near === 1 ? ' is' : 's are') + ' within 3 sales.' : ''); }
+      if (key === 'pfs') { var nf = M.fs.filter(function (f) { return f.n >= th.prodFS - 3 && f.n < th.prodFS; }).length; return '<b>' + n0(gap) + '</b> more foot soldiers need ' + th.prodFS + '+ sales.' + (nf ? ' ' + nf + ' are within 3 sales.' : ''); }
+      if (key === 'atl') { var nt = M.tl.filter(function (t) { return t.sellers >= th.activeTL - 3 && t.sellers < th.activeTL; }).length; return '<b>' + n0(gap) + '</b> more team leaders need ' + th.activeTL + '+ foot soldiers selling.' + (nt ? ' ' + nt + ' are within 3 FS.' : ' Recruiting and activating foot soldiers under each team leader moves this.'); }
+      if (key === 'ptl') { var np = M.tl.filter(function (t) { return t.n >= th.prodTL - 10 && t.n < th.prodTL; }).length; return '<b>' + n0(gap) + '</b> more team leaders need ' + th.prodTL + '+ sales.' + (np ? ' ' + np + ' are within 10 sales.' : ''); }
+      return '';
+    }
+    h += '<section><h2>Where to focus</h2><div class="small muted" style="margin-bottom:12px">The KPIs with the most score still available, out of ' + pc(1) + '.</div>';
+    if (!gaps.length) h += '<div class="empty">Every KPI is at or above target. Keep it there.</div>';
+    else h += '<div class="cds">' + gaps.map(function (g, i) {
+      var r = g.key === 'aged' ? null : ratio(g.x), cls = g.key === 'aged' ? stAged(g.x.a, g.x.t) : st(r);
+      return '<div class="cd"><div class="cdh"><span>' + (i + 1) + '. ' + names[g.key] + '</span>' + pill(cls, g.key === 'aged' ? (g.x.a <= g.x.t ? 'Within target' : 'Above ' + pc(g.x.t)) : '') + '</div>' +
+        '<div class="big">' + pc(g.left, 1) + ' <span>of score available</span></div>' +
+        '<p>' + (g.key === 'aged' ? 'Now ' + pc(g.x.a) + ' aged.' : n0(g.x.a) + ' of ' + n0(g.x.t) + ' (' + pc(r) + ').') + '</p><p>' + need(g) + '</p></div>';
+    }).join('') + '</div>';
+    h += '</section>';
+
+    // 2. needed every day
+    if (p) {
+      var rows = [['Retail sales', k.rs]];
+      if (!ro && k.fs) rows.push(['Foot soldier sales', k.fs]);
+      h += '<section><h2>Needed every day to hit target</h2><div class="cds">' + rows.map(function (r) {
+        var x = r[1], gap = Math.max(0, x.t - x.a), perDay = Math.ceil(gap / left), now = x.a / p.day;
+        var ok = now >= perDay;
+        return '<div class="cd"><div class="cdh"><span>' + r[0] + '</span>' + pill(ok ? 'good' : now >= perDay * 0.75 ? 'warn' : 'bad', ok ? 'On track' : 'Needs more') + '</div>' +
+          '<div class="big">' + (gap ? n0(perDay) : '0') + ' <span>a day for ' + left + ' days</span></div>' +
+          '<p>Currently ' + now.toFixed(1) + ' a day. ' + (gap ? n0(gap) + ' sales still needed.' : 'Target already reached.') + '</p></div>';
+      }).join('') + '</div></section>';
+    }
+
+    // 3. quick wins
+    function list(id, title, sub, rows, cols) {
+      if (!rows.length) return '';
+      return '<section><div class="sechead"><div><h2>' + title + '</h2><div class="small muted">' + sub + '</div></div></div><div class="tw"><table><thead><tr>' +
+        cols.map(function (c) { return '<th' + (c[2] ? ' class="' + c[2] + '"' : '') + '>' + c[0] + '</th>'; }).join('') + '</tr></thead><tbody>' +
+        limitRows(id, rows, 8).map(function (r) { return '<tr>' + cols.map(function (c) { return '<td' + (c[2] ? ' class="' + c[2] + '"' : '') + '>' + c[1](r) + '</td>'; }).join('') + '</tr>'; }).join('') +
+        '</tbody></table></div>' + moreBtn(id, rows.length, 8) + '</section>';
+    }
+    var terrCol = M.multi ? [['Territory', function (r) { return esc(cap(r.t)); }, 'hm']] : [];
+    var go = function (txt) { return '<span class="tg good">' + txt + '</span>'; };
+    var shopsNear = M.shops.filter(function (s) { return s.n >= Pr - 3 && s.n < Pr; }).sort(function (a, b) { return b.n - a.n; });
+    h += list('aShopP', 'Shops close to productive', 'Within 3 sales of ' + Pr + '. Each one that gets there adds a productive shop.', shopsNear,
+      [['Shop', function (r) { return esc(r.name); }]].concat(terrCol, [['Dealer', function (r) { return esc(r.dealer || '–'); }, 'hm'], ['Sales', function (r) { return '<b>' + r.n + '</b>'; }, 'n'], ['Needs', function (r) { return go((Pr - r.n) + ' more'); }, 'n']]));
+    var shopsOne = M.shops.filter(function (s) { return s.n === A - 1; });
+    h += list('aShopA', 'Shops one sale from active', 'They have sold ' + (A - 1) + ' this month. One more sale each makes them active.', shopsOne,
+      [['Shop', function (r) { return esc(r.name); }]].concat(terrCol, [['Dealer', function (r) { return esc(r.dealer || '–'); }, 'hm'], ['Sales', function (r) { return '<b>' + r.n + '</b>'; }, 'n'], ['Needs', function () { return go('1 more'); }, 'n']]));
+    if (P.prevMonth) h += list('aLost', 'Win back', 'Shops that sold in ' + esc(P.prevMonth) + ' but have not sold yet this month, biggest first.', M.lost,
+      [['Shop', function (r) { return esc(r.name); }]].concat(terrCol, [['Dealer', function (r) { return esc(r.dealer || '–'); }, 'hm'], [esc(P.prevMonth) + ' sales', function (r) { return '<b>' + r.prev + '</b>'; }, 'n']]));
+    if (!ro) {
+      var fsNear = M.fs.filter(function (f) { return f.n >= th.prodFS - 3 && f.n < th.prodFS; });
+      h += list('aFs', 'Foot soldiers close to productive', 'Within 3 sales of ' + th.prodFS + '.', fsNear,
+        [['Foot soldier', function (r) { return esc(r.name); }], ['Team leader', function (r) { return esc(r.tl || '–'); }, 'hm']].concat(terrCol, [['Sales', function (r) { return '<b>' + r.n + '</b>'; }, 'n'], ['Needs', function (r) { return go((th.prodFS - r.n) + ' more'); }, 'n']]));
+      var tlNear = M.tl.filter(function (t) { return (t.sellers < th.activeTL && t.sellers >= th.activeTL - 3) || (t.n < th.prodTL && t.n >= th.prodTL - 10); });
+      h += list('aTl', 'Team leaders close to the next level', 'Within 3 selling FS of active, or 10 sales of productive.', tlNear,
+        [['Team leader', function (r) { return esc(r.name); }]].concat(terrCol, [['Selling FS', function (r) { return r.sellers; }, 'n'], ['Sales', function (r) { return '<b>' + r.n + '</b>'; }, 'n'],
+          ['Needs', function (r) { var a = []; if (r.sellers < th.activeTL && r.sellers >= th.activeTL - 3) a.push(go((th.activeTL - r.sellers) + ' FS to active')); if (r.n < th.prodTL && r.n >= th.prodTL - 10) a.push(go((th.prodTL - r.n) + ' sales to productive')); return a.join(' '); }, 'n']]));
+    }
+
+    // 4. territories needing support (RM and country views)
+    if (u.kind !== 'territory') {
+      var ts = terrs(u).map(function (t) {
+        var worst = (t.model === 'Retail only' ? ['rs', 'as', 'ps'] : ['rs', 'as', 'ps', 'fs', 'pfs']).map(function (key) { return { key: key, r: ratio(t.kpi[key]) }; })
+          .filter(function (x) { return x.r != null; }).sort(function (a, b) { return a.r - b.r; })[0];
+        return { t: t, worst: worst };
+      }).sort(function (a, b) { return a.t.overall - b.t.overall; }).slice(0, 8);
+      h += '<section><h2>Territories that need support</h2><div class="small muted" style="margin-bottom:8px">Lowest overall scores, with the KPI furthest behind in each.</div><div class="tw"><table><thead><tr><th>Territory</th><th class="hm">ASM</th><th class="n">Overall</th><th>Furthest behind</th></tr></thead><tbody>' +
+        ts.map(function (x) {
+          return '<tr class="go-row" data-k="' + esc(x.t.key) + '"><td>' + esc(cap(x.t.name)) + '</td><td class="hm">' + esc(cap(x.t.manager)) + '</td><td class="n"><b>' + pc(x.t.overall, 1) + '</b></td><td>' +
+            (x.worst ? names[x.worst.key] + ' <span class="' + st(x.worst.r) + '">' + pc(x.worst.r) + '</span>' : '–') + '</td></tr>';
+        }).join('') + '</tbody></table></div></section>';
+    }
+    return h;
   }
 
   function stock(M) {
