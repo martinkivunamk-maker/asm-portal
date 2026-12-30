@@ -108,6 +108,22 @@ td.win{font-weight:700}
 .parts.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .part .cmp{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);font-size:13.5px;color:var(--ink-2)}
 .kpisel{width:100%;margin:0 0 10px}
+.hf{font:inherit;font-size:12.5px;color:var(--muted);display:inline-flex;align-items:center;gap:3px;padding:2px 0;white-space:nowrap;text-align:left}
+.hf:hover{color:var(--ink)}
+.hf.on{color:var(--blue);font-weight:600}
+.car{font-size:10px;opacity:.8}
+th.n .hf{justify-content:flex-end;width:100%}
+.afl2{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;margin:0 0 8px}
+.afl2 .hf{font-size:14px;border:1px solid var(--line);border-radius:16px;padding:5px 12px}
+.afl2 .hf.on{border-color:#C9D6EE;background:#F4F7FC}
+.hpop{position:fixed;z-index:50;background:#fff;border:1px solid #DADCD8;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:6px;min-width:190px;max-width:300px;max-height:60vh;overflow:auto}
+.hpt{font-size:12px;color:var(--muted);padding:6px 10px 4px}
+.hpo{display:block;width:100%;text-align:left;font-size:14.5px;padding:9px 10px;border-radius:6px;color:var(--ink)}
+.hpo:hover{background:var(--soft)}
+.hpo.on{color:var(--blue);font-weight:600}
+.hpo.on::after{content:' \2713'}
+.hps{width:100%;margin:4px 0;font-size:15px;padding:8px 10px}
+
 .afl{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
 .afl .filter{min-width:0;width:auto;flex:0 1 auto}
 .asearch{flex:1 1 200px!important}
@@ -618,6 +634,15 @@ var PortalCore = (function () {
     Object.keys(prev.retail).forEach(function (t) {
       if (!model.retail[t] && model.map.some(function (m) { return m.territory === t; })) model.retail[t] = { shops: [], daily: [], brands: [], total: 0, lost: prev.retail[t].shops };
     });
+    // foot soldiers who sold last month but not yet this month: [name, team leader, last month sales]
+    Object.keys(prev.fsd || {}).forEach(function (t) {
+      if (!model.map.some(function (m) { return m.territory === t; })) return;
+      var cur = {}, D = model.fsd[t];
+      if (D) D.fs.forEach(function (f) { cur[f[0].toUpperCase()] = 1; });
+      var lost = prev.fsd[t].fs.filter(function (f) { return !cur[f[0].toUpperCase()]; });
+      if (!D) D = model.fsd[t] = { fs: [], tl: [], daily: [], byDay: {}, total: 0 };
+      D.lost = lost;
+    });
     return model;
   }
 
@@ -781,7 +806,7 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
   function fail(m) { $('err').textContent = m; $('err').style.display = 'block'; }
   /* sign out wipes every figure from the page, not just hides it */
   function signOut(msg) {
-    P = U = null; actClear();
+    P = U = null; actClear(); closePop();
     ui = { rtMode: 'd', fsMode: 'd', shopF: 'all', fsF: 'all', showAll: {}, sort: {}, rankMode: {}, sel: {} };
     $('pane').innerHTML = ''; $('view').innerHTML = '';
     ['title', 'by', 'period', 'foot', 'whoName'].forEach(function (id) { $(id).textContent = ''; });
@@ -844,7 +869,7 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
 
   /* ---------- merged detail for a territory, region or country ---------- */
   function merge(u) {
-    var shops = [], lost = [], rd = {}, br = {}, fs = [], tl = [], fd = {}, age = [0, 0, 0, 0], hasAge = false, ts = terrs(u), multi = ts.length > 1;
+    var fsLost = [], shops = [], lost = [], rd = {}, br = {}, fs = [], tl = [], fd = {}, age = [0, 0, 0, 0], hasAge = false, ts = terrs(u), multi = ts.length > 1;
     ts.forEach(function (t) {
       var r = P.retail[t.name];
       if (r) {
@@ -858,6 +883,7 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
         f.fs.forEach(function (x) { fs.push({ name: x[0], tl: x[1], n: x[2], t: t.name }); });
         f.tl.forEach(function (x) { tl.push({ name: x[0], sellers: x[1], n: x[2], t: t.name }); });
         f.daily.forEach(function (d) { fd[d[0]] = (fd[d[0]] || 0) + d[1]; });
+        (f.lost || []).forEach(function (x) { fsLost.push({ name: x[0], tl: x[1], prev: x[2], n: 0, t: t.name }); });
       }
       var a = P.stock && P.stock[t.name];
       if (a) { hasAge = true; for (var i = 0; i < 4; i++) age[i] += a[i]; }
@@ -866,7 +892,7 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
     var byN = function (a, b) { return b.n - a.n; };
     return { multi: multi, shops: shops.sort(byN), lost: lost.sort(function (a, b) { return b.prev - a.prev; }), rdaily: arr(rd),
       brands: Object.keys(br).map(function (b) { return [b, br[b]]; }).sort(function (a, b) { return b[1] - a[1]; }),
-      fs: fs.sort(byN), tl: tl.sort(byN), fdaily: arr(fd), age: hasAge ? age : null };
+      fs: fs.sort(byN), tl: tl.sort(byN), fsLost: fsLost.sort(function (a, b) { return b.prev - a.prev; }), fdaily: arr(fd), age: hasAge ? age : null };
   }
 
   /* ---------- render ---------- */
@@ -1245,52 +1271,56 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
   /* a short list of practical actions, one per theme, worked out from the figures */
   function buildActions(M) {
     var u = U, k = u.kpi, p = paceInfo(), ro = u.model === 'Retail only', th = P.th, A = th.activeShop, Pr = th.prodShop, out = [];
-    var left = p ? Math.max(1, p.dim - p.day) : null, TOP = 5;
-    var tn = function (t) { return M.multi ? cap(t) + ', ' : ''; };
-    var names = function (arr, fn) { return arr.slice(0, TOP).map(fn).join('; '); };
-    var more = function (arr, where) { return arr.length > TOP ? ' (' + (arr.length - TOP) + ' more in ' + where + ' below)' : ''; };
+    var left = p ? Math.max(1, p.dim - p.day) : null;
 
     if (p) {
       var rg = Math.max(0, k.rs.t - k.rs.a);
-      if (rg) out.push({ id: 'daily|rs|' + u.key, type: 'daily', imp: 'High', text: 'Tell dealers today\u2019s retail target: <b>' + n0(Math.ceil(rg / left)) + ' sales a day</b> (now ' + (k.rs.a / p.day).toFixed(1) + ' a day).' });
+      if (rg) out.push({ id: 'daily|rs|' + u.key, type: 'daily', imp: 'High', rank: 1, text: 'Tell dealers today\u2019s retail target: <b>' + n0(Math.ceil(rg / left)) + ' sales a day</b> (now ' + (k.rs.a / p.day).toFixed(1) + ' a day).' });
       if (!ro && k.fs) { var fg = Math.max(0, k.fs.t - k.fs.a);
-        if (fg) out.push({ id: 'daily|fs|' + u.key, type: 'daily', imp: 'High', text: 'Tell team leaders today\u2019s FS target: <b>' + n0(Math.ceil(fg / left)) + ' sales a day</b> (now ' + (k.fs.a / p.day).toFixed(1) + ' a day).' }); }
+        if (fg) out.push({ id: 'daily|fs|' + u.key, type: 'daily', imp: 'High', rank: 1.1, text: 'Tell team leaders today\u2019s FS target: <b>' + n0(Math.ceil(fg / left)) + ' sales a day</b> (now ' + (k.fs.a / p.day).toFixed(1) + ' a day).' }); }
     }
-    var nearP = M.shops.filter(function (s) { return s.n >= Pr - 3 && s.n < Pr; }).sort(function (a, b) { return b.n - a.n; });
-    if (nearP.length) out.push({ id: 'retail|nearP|' + u.key, type: 'retail', imp: 'High',
-      text: 'Visit the ' + Math.min(TOP, nearP.length) + ' shops closest to productive and push sales: ' + names(nearP, function (s) { return '<b>' + esc(s.name) + '</b> (' + esc(tn(s.t)) + (Pr - s.n) + ' more)'; }) + '.' + more(nearP, 'Shops close to productive') });
+    var see = function (t) { return '<b>' + t + '</b> below'; };
+    var nearP = M.shops.filter(function (s) { return s.n >= Pr - 3 && s.n < Pr; });
+    if (nearP.length) out.push({ id: 'retail|nearP|' + u.key, type: 'retail', imp: 'High', rank: 3,
+      text: 'Visit at least the top 5 shops in ' + see('Shops close to productive') + '. ' + nearP.length + ' shop' + (nearP.length === 1 ? ' is' : 's are') + ' 1 to 3 sales from productive.' });
+    if (P.prevMonth && M.lost.length) out.push({ id: 'retail|lost|' + u.key, type: 'retail', imp: 'High', rank: 4,
+      text: 'Visit at least the top 5 shops in ' + see('Win back') + ' and check stock, prices and seller login. ' + M.lost.length + ' shops sold in ' + esc(P.prevMonth) + ' and nothing yet this month.' });
     var oneA = M.shops.filter(function (s) { return s.n === A - 1; });
-    if (oneA.length) out.push({ id: 'retail|oneA|' + u.key, type: 'retail', imp: 'Medium',
-      text: 'Call these shops on ' + (A - 1) + ' sale for their next sale, so they become active: ' + names(oneA, function (s) { return '<b>' + esc(s.name) + '</b>' + (M.multi ? ' (' + esc(cap(s.t)) + ')' : ''); }) + '.' + more(oneA, 'Shops one sale from active') });
-    if (P.prevMonth && M.lost.length) out.push({ id: 'retail|lost|' + u.key, type: 'retail', imp: M.lost[0].prev >= 5 ? 'High' : 'Medium',
-      text: 'Visit the top ' + Math.min(TOP, M.lost.length) + ' win back shops and check stock, prices and seller login: ' + names(M.lost, function (s) { return '<b>' + esc(s.name) + '</b> (' + esc(tn(s.t)) + 'sold ' + s.prev + ')'; }) + '.' + more(M.lost, 'Win back') });
+    if (oneA.length) out.push({ id: 'retail|oneA|' + u.key, type: 'retail', imp: 'Medium', rank: 6,
+      text: 'Call at least 5 shops in ' + see('Shops one sale from active') + ' for their next sale. ' + oneA.length + ' shop' + (oneA.length === 1 ? ' needs' : 's need') + ' just 1 more sale to become active.' });
     if (!ro) {
-      // one action per team leader with the most to gain: activate FS, push FS close to productive, push TL sales
-      var tlMap = {};
-      M.tl.forEach(function (t) { tlMap[t.t + '|' + t.name] = { t: t, fs: [], score: 0 }; });
-      M.fs.forEach(function (f) {
-        if (f.n >= th.prodFS - 3 && f.n < th.prodFS && f.tl) { var key = f.t + '|' + f.tl; if (!tlMap[key]) return; tlMap[key].fs.push(f); tlMap[key].score += 4 - (th.prodFS - f.n); }
-      });
-      var tls = Object.keys(tlMap).map(function (key) {
-        var o = tlMap[key], t = o.t, parts = [];
+      // selling foot soldiers against target, or against last month when there is no target
+      var sfs = M.fs.length, ref = u.ct && u.ct.sfs ? u.ct.sfs : null, refPrev = u.prev && u.prev.c ? u.prev.c.sfs : null;
+      var base = ref || refPrev;
+      if (base && sfs < base) out.push({ id: 'fs|selling|' + u.key, type: 'fs', imp: 'High', rank: 2,
+        text: 'Only <b>' + n0(sfs) + ' foot soldiers</b> have sold this month, against ' + (ref ? 'a target of ' + n0(ref) : n0(refPrev) + ' in ' + esc(P.prevMonth)) + '. Use the stock app to find foot soldiers holding stock with no sale yet, and call them today.' });
+      var fsLost = M.fsLost || [];
+      if (fsLost.length) out.push({ id: 'fs|lost|' + u.key, type: 'fs', imp: 'High', rank: 5,
+        text: 'Call at least the top 5 in ' + see('Foot soldier win back') + ' with their team leaders. ' + fsLost.length + ' foot soldier' + (fsLost.length === 1 ? '' : 's') + ' sold in ' + esc(P.prevMonth) + ' and nothing yet this month.' });
+      var fsNear = M.fs.filter(function (f) { return f.n >= th.prodFS - 3 && f.n < th.prodFS; });
+      if (fsNear.length) out.push({ id: 'fs|near|' + u.key, type: 'fs', imp: 'Medium', rank: 7,
+        text: 'Ask team leaders to push the foot soldiers in ' + see('Foot soldiers close to productive') + '. ' + fsNear.length + ' FS ' + (fsNear.length === 1 ? 'is' : 'are') + ' 1 to 3 sales from productive.' });
+      // one visit per team leader with the most to gain
+      var tlFs = {};
+      fsNear.forEach(function (f) { if (f.tl) { var key = f.t + '|' + f.tl; tlFs[key] = (tlFs[key] || 0) + 1; } });
+      M.tl.map(function (t) {
+        var parts = [], score = 0, near = tlFs[t.t + '|' + t.name] || 0;
         var needFS = t.sellers < th.activeTL && t.sellers >= th.activeTL - 3 ? th.activeTL - t.sellers : null;
         var needS = t.n < th.prodTL && t.n >= th.prodTL - 10 ? th.prodTL - t.n : null;
-        if (needFS != null) { parts.push('get <b>' + needFS + ' more FS</b> selling to make the TL active'); o.score += 6 - needFS; }
-        if (o.fs.length) parts.push('push ' + o.fs.slice(0, 3).map(function (f) { return esc(f.name) + ' (' + (th.prodFS - f.n) + ' more)'; }).join(', ') + ' to productive');
-        if (needS != null) { parts.push('<b>' + needS + ' more sales</b> make the TL productive'); o.score += needS <= 3 ? 4 : 2; }
-        return { t: t, parts: parts, score: o.score };
-      }).filter(function (x) { return x.parts.length; }).sort(function (a, b) { return b.score - a.score; }).slice(0, 3);
-      tls.forEach(function (x) {
-        out.push({ id: 'fs|tl|' + x.t.t + '|' + x.t.name, type: 'fs', imp: x.score >= 6 ? 'High' : 'Medium',
+        if (needFS != null) { parts.push('get <b>' + needFS + ' more FS</b> selling to make the TL active'); score += 6 - needFS; }
+        if (near) { parts.push(near + ' FS close to productive'); score += near; }
+        if (needS != null) { parts.push('<b>' + needS + ' more sales</b> make the TL productive'); score += needS <= 3 ? 4 : 2; }
+        return { t: t, parts: parts, score: score };
+      }).filter(function (x) { return x.parts.length; }).sort(function (a, b) { return b.score - a.score; }).slice(0, 3).forEach(function (x) {
+        out.push({ id: 'fs|tl|' + x.t.t + '|' + x.t.name, type: 'fs', imp: x.score >= 6 ? 'High' : 'Medium', rank: 8,
           text: 'Visit team leader <b>' + esc(x.t.name) + '</b>' + (M.multi ? ' (' + esc(cap(x.t.t)) + ')' : '') + ' and discuss: ' + x.parts.join('; ') + '.' });
       });
       var ag = k.aged;
       if (ag && ag.stock && ag.a > ag.t) { var clear = Math.max(0, Math.ceil(ag.units - ag.t * ag.stock));
-        out.push({ id: 'stock|' + u.key, type: 'stock', imp: 'High',
-          text: 'Clear <b>' + n0(clear) + ' aged devices</b> (older than ' + P.agedDays + ' days): find which shops and FS hold them, then sell, move them to faster shops or return them.' }); }
+        out.push({ id: 'stock|' + u.key, type: 'stock', imp: 'High', rank: 3.5,
+          text: 'Clear <b>' + n0(clear) + ' aged devices</b> (older than ' + P.agedDays + ' days). Use the stock app to see which shops and FS hold them, then sell, move them to faster shops or return them.' }); }
     }
-    var order = { High: 0, Medium: 1, Low: 2 };
-    out.sort(function (a, b) { return order[a.imp] - order[b.imp]; });
+    out.sort(function (a, b) { return a.rank - b.rank; });
     (actState ? actState.own : []).forEach(function (o) {
       if (o.unit && o.unit !== u.key) return;
       out.push({ id: o.id, type: 'own', imp: o.imp || 'Medium', text: esc(o.text), own: true });
@@ -1320,6 +1350,13 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
     }).join('');
   }
 
+  var ACT_OPTS = {};
+  function actBar() {
+    var lab = function (key) { var o = ACT_OPTS[key].filter(function (x) { return x[0] === actF[key]; })[0]; return o ? o[1] : ''; };
+    return '<span class="muted small">Showing</span> <button class="hf on" data-af="type">' + esc(lab('type')) + ' <span class="car">\u25be</span></button>' +
+      '<button class="hf' + (actF.status !== 'open' ? ' on' : '') + '" data-af="status">' + esc(lab('status')) + ' <span class="car">\u25be</span></button>' +
+      '<button class="hf' + (actF.q ? ' on' : '') + '" data-af="q">' + (actF.q ? 'Search: \u201c' + esc(actF.q) + '\u201d' : 'Search') + ' <span class="car">\u25be</span></button>';
+  }
   function actions(M) {
     var u = U, k = u.kpi, p = paceInfo(), ro = u.model === 'Retail only', th = P.th, A = th.activeShop, Pr = th.prodShop;
     var W = ro ? P.weights.retail : P.weights.full, h = '';
@@ -1351,39 +1388,35 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
 
     // action list
     var all = buildActions(M), doneN = all.filter(function (a) { return actState && actState.done[a.id]; }).length;
-    var sel = function (key, opts) { return '<select class="filter af" data-af="' + key + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (actF[key] === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>'; };
     var typeOpts = [['all', 'All actions'], ['daily', 'Daily targets'], ['retail', 'Retail']].concat(ro ? [] : [['fs', 'Foot soldiers'], ['stock', 'Stock']]).concat([['own', 'My actions']]);
+    ACT_OPTS = { type: typeOpts, status: [['open', 'Open'], ['done', 'Done'], ['all', 'Open and done']] };
     h += '<section><div class="sechead"><div><h2>Action list</h2><div class="small muted" id="actCount">' + (all.length - doneN) + ' open, ' + doneN + ' done. Tick an action when it is done.</div></div>' +
       '<button class="btn2" id="actCopy">Copy my list</button></div>';
-    h += '<div class="afl">' + sel('type', typeOpts) + sel('status', [['open', 'Open'], ['done', 'Done'], ['all', 'Open and done']]) +
-      '<input class="filter asearch" id="actQ" placeholder="Search shop, FS, TL or dealer" value="' + esc(actF.q) + '"></div>';
+    h += '<div class="afl2" id="actBar">' + actBar() + '</div>';
     h += '<div id="actList">' + actRows(actFilter(all), all) + '</div>';
     h += '<form class="addact" id="actAdd"><input id="actNew" maxlength="200" placeholder="Add your own action, for example: visit Kasangati dealers on Friday"><select id="actImp" class="filter"><option value="High">High</option><option value="Medium" selected>Medium</option><option value="Low">Low</option></select><button class="btn2" type="submit">Add</button></form>';
     h += '<p class="small muted" style="margin-top:8px">' + (actKey ? 'Your ticks and own actions are saved on this device only, locked with your password, for this month. Use Copy my list to share progress with your manager.' : 'Ticks cannot be saved on this browser, so they will be lost when you sign out.') + '</p>';
     h += '</section>';
 
-    // detail lists, each with its own filters and an Add to my actions button
+    // detail tables; tap a heading with a small arrow to filter
     LISTS = {};
-    var tcol = M.multi ? [['Territory', function (r) { return esc(cap(r.t)); }, 'hm']] : [];
+    var tcol = M.multi ? [['Territory', function (r) { return esc(cap(r.t)); }, 'hm', 'terr']] : [];
     var nd = function (txt) { return '<span class="tg good">' + txt + '</span>'; };
     h += qlist('qShopP', 'Shops close to productive', 'Within 3 sales of ' + Pr + '.', M.shops.filter(function (s) { return s.n >= Pr - 3 && s.n < Pr; }).map(function (s) { return Object.assign({ need: Pr - s.n }, s); }),
-      [['Shop', function (r) { return esc(r.name); }]].concat(tcol, [['Dealer', function (r) { return esc(r.dealer || '–'); }, 'hm'], ['Sales', function (r) { return '<b>' + r.n + '</b>'; }, 'n'], ['Needs', function (r) { return nd(r.need + ' more'); }, 'n']]),
-      function (r) { return 'Visit ' + r.name + (r.dealer ? ' (' + r.dealer + ')' : '') + ': ' + r.need + ' more sale' + (r.need === 1 ? '' : 's') + ' makes it productive'; }, M.multi);
+      [['Shop', function (r) { return esc(r.name); }, '', 'q']].concat(tcol, [['Dealer', function (r) { return esc(r.dealer || '–'); }, 'hm'], ['Sales', function (r) { return '<b>' + r.n + '</b>'; }, 'n'], ['Needs', function (r) { return nd(r.need + ' more'); }, 'n', 'need']]));
     h += qlist('qShopA', 'Shops one sale from active', 'Sold ' + (A - 1) + ' this month. One more makes them active.', M.shops.filter(function (s) { return s.n === A - 1; }).map(function (s) { return Object.assign({ need: 1 }, s); }),
-      [['Shop', function (r) { return esc(r.name); }]].concat(tcol, [['Dealer', function (r) { return esc(r.dealer || '–'); }, 'hm'], ['Sales', function (r) { return '<b>' + r.n + '</b>'; }, 'n'], ['Needs', function () { return nd('1 more'); }, 'n']]),
-      function (r) { return 'Call or visit ' + r.name + (r.dealer ? ' (' + r.dealer + ')' : '') + ': 1 more sale makes it active'; }, M.multi);
-    if (P.prevMonth) h += qlist('qLost', 'Win back', 'Sold in ' + esc(P.prevMonth) + ' but not yet this month, biggest first.', M.lost.map(function (s) { return Object.assign({ need: null }, s); }),
-      [['Shop', function (r) { return esc(r.name); }]].concat(tcol, [['Dealer', function (r) { return esc(r.dealer || '–'); }, 'hm'], [esc(P.prevMonth) + ' sales', function (r) { return '<b>' + r.prev + '</b>'; }, 'n']]),
-      function (r) { return 'Win back ' + r.name + (r.dealer ? ' (' + r.dealer + ')' : '') + ': sold ' + r.prev + ' in ' + P.prevMonth + ', none this month'; }, M.multi);
+      [['Shop', function (r) { return esc(r.name); }, '', 'q']].concat(tcol, [['Dealer', function (r) { return esc(r.dealer || '–'); }, 'hm'], ['Sales', function (r) { return '<b>' + r.n + '</b>'; }, 'n'], ['Needs', function () { return nd('1 more'); }, 'n', 'need']]));
+    if (P.prevMonth) h += qlist('qLost', 'Win back', 'Shops that sold in ' + esc(P.prevMonth) + ' but not yet this month, biggest first.', M.lost.map(function (s) { return Object.assign({ need: null }, s); }),
+      [['Shop', function (r) { return esc(r.name); }, '', 'q']].concat(tcol, [['Dealer', function (r) { return esc(r.dealer || '–'); }, 'hm'], ['Sold last month', function (r) { return '<b>' + r.prev + '</b>'; }, 'n', 'prev']]));
     if (!ro) {
+      if (P.prevMonth) h += qlist('qFsLost', 'Foot soldier win back', 'Foot soldiers who sold in ' + esc(P.prevMonth) + ' but not yet this month, biggest first.', (M.fsLost || []).map(function (f) { return Object.assign({ need: null }, f); }),
+        [['Foot soldier', function (r) { return esc(r.name); }, '', 'q'], ['Team leader', function (r) { return esc(r.tl || '–'); }, 'hm', 'tl']].concat(tcol, [['Sold last month', function (r) { return '<b>' + r.prev + '</b>'; }, 'n', 'prev']]));
       h += qlist('qFs', 'Foot soldiers close to productive', 'Within 3 sales of ' + th.prodFS + '.', M.fs.filter(function (f) { return f.n >= th.prodFS - 3 && f.n < th.prodFS; }).map(function (f) { return Object.assign({ need: th.prodFS - f.n }, f); }),
-        [['Foot soldier', function (r) { return esc(r.name); }], ['Team leader', function (r) { return esc(r.tl || '–'); }, 'hm']].concat(tcol, [['Sales', function (r) { return '<b>' + r.n + '</b>'; }, 'n'], ['Needs', function (r) { return nd(r.need + ' more'); }, 'n']]),
-        function (r) { return 'Follow up ' + r.name + (r.tl ? ' (team leader ' + r.tl + ')' : '') + ': ' + r.need + ' more sale' + (r.need === 1 ? '' : 's') + ' to productive'; }, M.multi);
+        [['Foot soldier', function (r) { return esc(r.name); }, '', 'q'], ['Team leader', function (r) { return esc(r.tl || '–'); }, 'hm', 'tl']].concat(tcol, [['Sales', function (r) { return '<b>' + r.n + '</b>'; }, 'n'], ['Needs', function (r) { return nd(r.need + ' more'); }, 'n', 'need']]));
       h += qlist('qTl', 'Team leaders close to the next level', 'Within 3 selling FS of active, or 10 sales of productive.', M.tl.filter(function (t) { return (t.sellers < th.activeTL && t.sellers >= th.activeTL - 3) || (t.n < th.prodTL && t.n >= th.prodTL - 10); })
-        .map(function (t) { var a = t.sellers < th.activeTL && t.sellers >= th.activeTL - 3 ? th.activeTL - t.sellers : null, b = t.n < th.prodTL && t.n >= th.prodTL - 10 ? th.prodTL - t.n : null; return Object.assign({ need: a != null ? a : b, na: a, nb: b }, t); }),
-        [['Team leader', function (r) { return esc(r.name); }]].concat(tcol, [['Selling FS', function (r) { return r.sellers; }, 'n'], ['Sales', function (r) { return '<b>' + r.n + '</b>'; }, 'n'],
-          ['Needs', function (r) { var a = []; if (r.na != null) a.push(nd(r.na + ' FS to active')); if (r.nb != null) a.push(nd(r.nb + ' sales to productive')); return a.join(' '); }, 'n']]),
-        function (r) { return 'Meet team leader ' + r.name + ': ' + (r.na != null ? r.na + ' more FS selling to make active' : '') + (r.na != null && r.nb != null ? ', ' : '') + (r.nb != null ? r.nb + ' more sales to productive' : ''); }, M.multi);
+        .map(function (t) { var a = t.sellers < th.activeTL && t.sellers >= th.activeTL - 3 ? th.activeTL - t.sellers : null, b = t.n < th.prodTL && t.n >= th.prodTL - 10 ? th.prodTL - t.n : null; return Object.assign({ need: null, na: a, nb: b }, t); }),
+        [['Team leader', function (r) { return esc(r.name); }, '', 'q']].concat(tcol, [['Selling FS', function (r) { return r.sellers; }, 'n'], ['Sales', function (r) { return '<b>' + r.n + '</b>'; }, 'n'],
+          ['Needs', function (r) { var a = []; if (r.na != null) a.push(nd(r.na + ' FS to active')); if (r.nb != null) a.push(nd(r.nb + ' sales to productive')); return a.join(' '); }, 'n']]));
     }
 
     // territories needing support (RM and country views)
@@ -1401,63 +1434,95 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
     }
     return h;
   }
-  /* a detail list with filters (needs, territory, search) and an Add to my actions button on each row */
+  /* ---------- small dropdown menu used by the column heading filters ---------- */
+  var popEl = null;
+  function closePop() { if (popEl) { popEl.remove(); popEl = null; } }
+  function openPop(anchor, html, ready) {
+    closePop();
+    var d = document.createElement('div'); d.className = 'hpop'; d.innerHTML = html; document.body.appendChild(d); popEl = d; popY = window.scrollY;
+    var r = anchor.getBoundingClientRect(), w = d.offsetWidth;
+    d.style.top = Math.min(r.bottom + 4, window.innerHeight - d.offsetHeight - 8) + 'px';
+    d.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
+    if (ready) ready(d);
+  }
+  document.addEventListener('mousedown', function (e) { if (popEl && !popEl.contains(e.target) && !e.target.closest('[data-hf],[data-af]')) closePop(); });
+  document.addEventListener('touchstart', function (e) { if (popEl && !popEl.contains(e.target) && !e.target.closest('[data-hf],[data-af]')) closePop(); }, { passive: true });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closePop(); });
+  var popY = 0;
+  window.addEventListener('scroll', function () { if (popEl && Math.abs(window.scrollY - popY) > 60 && !popEl.querySelector('input:focus')) closePop(); }, true);
+  /* options menu: opts [[value, label]], current value, onPick(value) */
+  function optionMenu(anchor, title, opts, cur, onPick) {
+    openPop(anchor, '<div class="hpt">' + esc(title) + '</div>' + opts.map(function (o) {
+      return '<button class="hpo' + (String(o[0]) === String(cur) ? ' on' : '') + '" data-v="' + esc(o[0]) + '">' + esc(o[1]) + '</button>';
+    }).join(''), function (d) {
+      Array.prototype.forEach.call(d.querySelectorAll('.hpo'), function (b) { b.onclick = function () { closePop(); onPick(b.dataset.v); }; });
+    });
+  }
+  function searchMenu(anchor, title, cur, onType) {
+    openPop(anchor, '<div class="hpt">' + esc(title) + '</div><input class="hps" placeholder="Type to search" value="' + esc(cur) + '"><button class="hpo" data-clear="1">Clear search</button>', function (d) {
+      var i = d.querySelector('.hps'); i.focus(); i.oninput = function () { onType(i.value); };
+      d.querySelector('[data-clear]').onclick = function () { closePop(); onType(''); };
+    });
+  }
+
+  /* ---------- detail tables with filters inside the column headings ---------- */
+  /* cols: [label, render(row), cssClass, filterKey]; filterKey: q (search names), terr, tl, need, prev */
   var LISTS = {};
-  function qlist(id, title, sub, rows, cols, toText, multi) {
-    LISTS[id] = { rows: rows, cols: cols, toText: toText };
+  function qlist(id, title, sub, rows, cols) {
+    LISTS[id] = { rows: rows, cols: cols, title: title };
     if (!ui.lf) ui.lf = {};
-    var f = ui.lf[id] || (ui.lf[id] = { need: 'all', terr: 'all', prev: 'all', q: '' });
-    var needs = []; rows.forEach(function (r) { if (r.need != null && needs.indexOf(r.need) < 0) needs.push(r.need); }); needs.sort(function (a, b) { return a - b; });
-    var terrsL = []; if (multi) rows.forEach(function (r) { if (terrsL.indexOf(r.t) < 0) terrsL.push(r.t); }); terrsL.sort();
+    if (!ui.lf[id]) ui.lf[id] = { need: 'all', terr: 'all', prev: 'all', tl: 'all', q: '' };
     var h = '<section><div class="sechead"><div><h2>' + title + '</h2><div class="small muted">' + sub + ' <span data-qc="' + id + '"></span></div></div></div>';
     if (!rows.length) return h + '<div class="empty">None right now.</div></section>';
-    h += '<div class="afl">' +
-      (needs.length ? '<select class="filter" data-qf="' + id + '|need"><option value="all">Needs: any</option>' + needs.map(function (n) { return '<option value="' + n + '"' + (String(f.need) === String(n) ? ' selected' : '') + '>Needs ' + n + ' more</option>'; }).join('') + '</select>' : '') +
-      (id === 'qLost' ? '<select class="filter" data-qf="' + id + '|prev"><option value="all">Sold last month: any</option>' + [2, 5, 10, 20].map(function (n) { return '<option value="' + n + '"' + (String(f.prev) === String(n) ? ' selected' : '') + '>Sold ' + n + '+ last month</option>'; }).join('') + '</select>' : '') +
-      (terrsL.length > 1 ? '<select class="filter" data-qf="' + id + '|terr"><option value="all">All territories</option>' + terrsL.map(function (t) { return '<option value="' + esc(t) + '"' + (f.terr === t ? ' selected' : '') + '>' + esc(cap(t)) + '</option>'; }).join('') + '</select>' : '') +
-      '<input class="filter asearch" data-qq="' + id + '" placeholder="Search" value="' + esc(f.q) + '"></div>';
     return h + '<div class="tw" data-qbox="' + id + '">' + qbody(id) + '</div></section>';
   }
   function qrows(id) {
     var L = LISTS[id], f = ui.lf[id], q = f.q.trim().toLowerCase();
     return L.rows.filter(function (r) {
       if (f.need !== 'all' && String(r.need) !== String(f.need)) return false;
-      if (f.prev && f.prev !== 'all' && !(r.prev >= +f.prev)) return false;
+      if (f.prev !== 'all' && !(r.prev >= +f.prev)) return false;
       if (f.terr !== 'all' && r.t !== f.terr) return false;
-      if (q && [r.name, r.dealer, r.tl, r.t].join(' ').toLowerCase().indexOf(q) < 0) return false;
+      if (f.tl !== 'all' && (r.tl || '') !== f.tl) return false;
+      if (q && [r.name, r.dealer, r.tl].join(' ').toLowerCase().indexOf(q) < 0) return false;
       return true;
     });
   }
+  function hfLabel(id, c) {
+    var f = ui.lf[id], k = c[3], v = f[k], on = k === 'q' ? !!f.q : v !== 'all';
+    var txt = c[0] + (on ? ': ' + (k === 'q' ? '\u201c' + f.q + '\u201d' : k === 'need' ? v + ' more' : k === 'prev' ? v + '+' : cap(v)) : '');
+    return '<button class="hf' + (on ? ' on' : '') + '" data-hf="' + id + '|' + k + '">' + esc(txt) + ' <span class="car">\u25be</span></button>';
+  }
   function qbody(id) {
     var L = LISTS[id], rows = qrows(id);
-    if (!rows.length) return '<div class="empty">No rows match these filters.</div>';
-    var added = {}; (actState ? actState.own : []).forEach(function (o) { if (o.src) added[o.src] = 1; });
-    return '<table><thead><tr>' + L.cols.map(function (c) { return '<th' + (c[2] ? ' class="' + c[2] + '"' : '') + '>' + c[0] + '</th>'; }).join('') + '<th class="n"></th></tr></thead><tbody>' +
-      limitRows(id, rows, 10).map(function (r, i) {
-        var src = id + '|' + (r.t || '') + '|' + r.name;
-        return '<tr>' + L.cols.map(function (c) { return '<td' + (c[2] ? ' class="' + c[2] + '"' : '') + '>' + c[1](r) + '</td>'; }).join('') +
-          '<td class="n">' + (added[src] ? '<span class="dim small">Added</span>' : '<button class="linkbtn" data-addq="' + id + '|' + rows.indexOf(r) + '">Add to my actions</button>') + '</td></tr>';
-      }).join('') + '</tbody></table>' + moreBtn(id, rows.length, 10);
+    var head = '<thead><tr>' + L.cols.map(function (c) { return '<th' + (c[2] ? ' class="' + c[2] + '"' : '') + '>' + (c[3] ? hfLabel(id, c) : c[0]) + '</th>'; }).join('') + '</tr></thead>';
+    if (!rows.length) return '<table>' + head + '</table><div class="empty">No rows match. Tap a heading with \u25be to change the filter.</div>';
+    return '<table>' + head + '<tbody>' + limitRows(id, rows, 10).map(function (r) {
+      return '<tr>' + L.cols.map(function (c) { return '<td' + (c[2] ? ' class="' + c[2] + '"' : '') + '>' + c[1](r) + '</td>'; }).join('') + '</tr>';
+    }).join('') + '</tbody></table>' + moreBtn(id, rows.length, 10);
   }
-  function wireLists(onAdd) {
+  function wireLists() {
     var pane = $('pane');
     Object.keys(LISTS).forEach(function (id) {
       var box = pane.querySelector('[data-qbox="' + id + '"]'); if (!box) return;
       var cnt = pane.querySelector('[data-qc="' + id + '"]');
       var redraw = function () { box.innerHTML = qbody(id); bind(); if (cnt) cnt.textContent = '(' + qrows(id).length + ' of ' + LISTS[id].rows.length + ')'; };
       var bind = function () {
-        Array.prototype.forEach.call(box.querySelectorAll('[data-addq]'), function (b) {
+        Array.prototype.forEach.call(box.querySelectorAll('[data-hf]'), function (b) {
           b.onclick = function () {
-            var a = b.dataset.addq.split('|'), r = qrows(a[0])[+a[1]]; if (!r || !actState) return;
-            actState.own.push({ id: 'own|' + Date.now(), text: LISTS[a[0]].toText(r), imp: r.need === 1 || (r.prev >= 5) ? 'High' : 'Medium', unit: U.key, ts: Date.now(), src: a[0] + '|' + (r.t || '') + '|' + r.name });
-            actSave(); redraw(); if (onAdd) onAdd();
+            var k = b.dataset.hf.split('|')[1], f = ui.lf[id], rows = LISTS[id].rows, set = function (v) { f[k] = v; ui.showAll[id] = 0; redraw(); };
+            if (k === 'q') { searchMenu(b, 'Search ' + LISTS[id].title.toLowerCase(), f.q, function (v) { f.q = v; ui.showAll[id] = 0; box.querySelector('tbody') ? redrawKeep() : redraw(); }); return; }
+            var opts = [['all', 'All']];
+            if (k === 'need') { var u2 = []; rows.forEach(function (r) { if (r.need != null && u2.indexOf(r.need) < 0) u2.push(r.need); }); u2.sort(function (a, c) { return a - c; }); opts = opts.concat(u2.map(function (n) { return [n, n + ' more']; })); }
+            if (k === 'prev') opts = [['all', 'Any']].concat([2, 5, 10, 20].map(function (n) { return [n, n + '+ last month']; }));
+            if (k === 'terr' || k === 'tl') { var u3 = []; rows.forEach(function (r) { var v = k === 'terr' ? r.t : (r.tl || ''); if (v && u3.indexOf(v) < 0) u3.push(v); }); u3.sort(); opts = opts.concat(u3.map(function (v) { return [v, cap(v)]; })); }
+            optionMenu(b, 'Filter', opts, f[k], set);
           };
         });
         Array.prototype.forEach.call(box.querySelectorAll('[data-more]'), function (b) { b.onclick = function () { ui.showAll[id] = 1; redraw(); }; });
       };
+      // while typing in the search menu, redraw the table but keep the menu open
+      var redrawKeep = function () { var keep = popEl; popEl = null; redraw(); popEl = keep; };
       bind(); if (cnt) cnt.textContent = '(' + qrows(id).length + ' of ' + LISTS[id].rows.length + ')';
-      Array.prototype.forEach.call(pane.querySelectorAll('[data-qf^="' + id + '|"]'), function (s) { s.onchange = function () { ui.lf[id][s.dataset.qf.split('|')[1]] = s.value; ui.showAll[id] = 0; redraw(); }; });
-      var qi = pane.querySelector('[data-qq="' + id + '"]'); if (qi) qi.oninput = function () { ui.lf[id].q = this.value; ui.showAll[id] = 0; redraw(); };
     });
   }
 
@@ -1479,9 +1544,18 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
       });
     };
     bindRows();
-    wireLists(redraw);
-    Array.prototype.forEach.call($('pane').querySelectorAll('select.af'), function (s) { s.onchange = function () { actF[s.dataset.af] = s.value; redraw(); }; });
-    $('actQ').oninput = function () { actF.q = this.value; redraw(); };
+    wireLists();
+    var bar = $('actBar');
+    var bindBar = function () {
+      Array.prototype.forEach.call(bar.querySelectorAll('[data-af]'), function (b) {
+        b.onclick = function () {
+          var key = b.dataset.af;
+          if (key === 'q') { searchMenu(b, 'Search actions', actF.q, function (v) { actF.q = v; var keep = popEl; popEl = null; redraw(); bar.innerHTML = actBar(); bindBar(); popEl = keep; }); return; }
+          optionMenu(b, key === 'type' ? 'Type of action' : 'Status', ACT_OPTS[key], actF[key], function (v) { actF[key] = v; redraw(); bar.innerHTML = actBar(); bindBar(); });
+        };
+      });
+    };
+    bindBar();
     $('actAdd').onsubmit = function (e) {
       e.preventDefault();
       var t = $('actNew').value.trim(); if (!t) { $('actNew').focus(); return; }
