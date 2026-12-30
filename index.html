@@ -300,6 +300,7 @@ footer .page{padding-top:22px;padding-bottom:28px;font-size:13px;color:var(--mut
     </div>
     <nav class="tabs" id="tabs">
       <button data-t="ov" class="on">Overview</button>
+      <button data-t="tt">Total sales</button>
       <button data-t="rt">Retail</button>
       <button data-t="fs">Foot soldiers</button>
       <button data-t="st">Stock</button>
@@ -939,6 +940,7 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
     if (tab === 'ov') h = overview(M);
     else if (tab === 'rt') h = retail(M);
     else if (tab === 'fs') h = footSoldiers(M);
+    else if (tab === 'tt') h = totals(M);
     else if (tab === 'ac') h = actions(M);
     else h = stock(M);
     $('pane').innerHTML = h;
@@ -1015,11 +1017,7 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
         (u.prev && u.prev.a.aged != null ? '<p class="cmp">' + esc(P.prevMonth) + ' final: ' + pc(u.prev.a.aged) + '</p>' : '') + '</div>';
     }
     h += '</div><p class="small muted" style="margin-top:10px">Each bar is progress to target. The thin black mark is where it should be by today.</p>';
-    var td = {};
-    M.rdaily.forEach(function (d) { td[d[0]] = (td[d[0]] || 0) + d[1]; });
-    if (!ro) M.fdaily.forEach(function (d) { td[d[0]] = (td[d[0]] || 0) + d[1]; });
-    var tdaily = Object.keys(td).sort().map(function (d) { return [d, td[d]]; });
-    h += '<section><div class="sechead"><h2>Total sales by ' + (ui.totMode === 'w' ? 'week' : 'day') + (ro ? '' : ', retail and FS') + '</h2>' + switcher('tot', ui.totMode) + '</div>' + chart(tdaily, ui.totMode, 'tot') + '</section>';
+
     if (ro) h += '<p class="small muted" style="margin-top:8px">Retail only territory: the score comes from the three retail KPIs alone.</p>';
 
     if (u.kind !== 'territory') {
@@ -1227,6 +1225,22 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
   function switcher(id, mode) { return '<div class="switch" data-sw="' + id + '"><button data-m="d" class="' + (mode === 'd' ? 'on' : '') + '">Daily</button><button data-m="w" class="' + (mode === 'w' ? 'on' : '') + '">Weekly</button></div>'; }
   function limitRows(id, rows, n) { return ui.showAll[id] ? rows : rows.slice(0, n || 25); }
   function moreBtn(id, total, n) { return !ui.showAll[id] && total > (n || 25) ? '<button class="more" data-more="' + id + '">Show all ' + total + '</button>' : ''; }
+
+  function totals(M) {
+    var u = U, k = u.kpi, ro = u.model === 'Retail only', tk = totalK(u), r = ratio(tk), x = proj(tk), h = '';
+    h += '<section><div class="cds">' +
+      '<div class="cd"><div class="cdh"><span>Total sales' + (ro ? '' : ', retail and FS') + '</span>' + pill(st(r)) + '</div><div class="big">' + n0(tk.a) + ' <span>of ' + n0(tk.t) + '</span></div>' + pbar(r) +
+        (x && tk.t ? '<p>On pace for about <b>' + n0(x.end) + '</b> by month end (<span class="' + stEnd(x.end / tk.t) + '">' + pc(x.end / tk.t) + '</span> of target)</p>' : '') + vsPrev(x ? x.end : null, totalPrev(u)) + '</div>' +
+      '<div class="cd"><div class="cdh"><span>Retail share</span></div><div class="big">' + n0(k.rs.a) + ' <span>' + (tk.a ? pc(k.rs.a / tk.a) + ' of total' : '') + '</span></div><p>Target ' + n0(k.rs.t) + ', ' + pc(ratio(k.rs)) + ' achieved.</p></div>' +
+      (!ro && k.fs ? '<div class="cd"><div class="cdh"><span>Foot soldier share</span></div><div class="big">' + n0(k.fs.a) + ' <span>' + (tk.a ? pc(k.fs.a / tk.a) + ' of total' : '') + '</span></div><p>Target ' + n0(k.fs.t) + ', ' + pc(ratio(k.fs)) + ' achieved.</p></div>' : '') +
+      '</div>' + paceLine(tk, 'total sales') + legend() + '</section>';
+    var td = {};
+    M.rdaily.forEach(function (d) { td[d[0]] = (td[d[0]] || 0) + d[1]; });
+    if (!ro) M.fdaily.forEach(function (d) { td[d[0]] = (td[d[0]] || 0) + d[1]; });
+    var tdaily = Object.keys(td).sort().map(function (d) { return [d, td[d]]; });
+    h += '<section><div class="sechead"><h2>Total sales by ' + (ui.totMode === 'w' ? 'week' : 'day') + (ro ? '' : ', retail and FS') + '</h2>' + switcher('tot', ui.totMode) + '</div>' + chart(tdaily, ui.totMode, 'tot') + '</section>';
+    return h;
+  }
 
   function retail(M) {
     var k = U.kpi, A = P.th.activeShop, Pr = P.th.prodShop, h = '';
