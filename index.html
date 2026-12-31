@@ -254,6 +254,9 @@ footer .page{padding-top:22px;padding-bottom:28px;font-size:13px;color:var(--mut
   .big{font-size:26px}
   .sechead .switch{width:100%}
   table.kpi td:first-child{min-width:150px}
+  table.kst td:first-child{min-width:0}
+  table.kst th,table.kst td{padding-right:8px}
+  table.kst th{white-space:normal;line-height:1.25;vertical-align:bottom}
   .chart{height:130px}
   .col em{font-size:10px}
   .leader{padding:12px 10px 12px 0}
@@ -1685,17 +1688,21 @@ if (typeof module !== 'undefined') module.exports = PortalCore;
   function stock(M) {
     var ag = U.kpi.aged, h = '', sa = stAged(ag.a, ag.t), fresh = ag.stock ? ag.stock - (ag.units || 0) : null;
     LISTS = {};
-    var wA = (P.weights.full || {}).aged || 0, prevA = U.prev && U.prev.a.aged != null ? U.prev.a.aged : null;
-    var prm = [
-      ['Total stock in trade', n0(ag.stock) + (P.stockAsAt ? ' <span class="dim">as at ' + dmy(P.stockAsAt) + '</span>' : '')],
-      ['Aged, over ' + P.agedDays + ' days', n0(ag.units) + ' <span class="dim">(' + n0(fresh) + ' within ' + P.agedDays + ' days)</span>'],
-      ['Aged percentage', '<b class="' + sa + '">' + pc(ag.a) + '</b>'],
-      ['Target', pc(ag.t) + ' or less'],
-      ['Achieved', ag.a == null ? '–' : '<span class="tg ' + sa + '">' + (ag.a <= ag.t ? 'Within target' : 'Above target') + '</span>' + (ag.stock && ag.a > ag.t ? ' <span class="dim">clear ' + n0(Math.ceil(ag.units - ag.t * ag.stock)) + ' aged devices to reach target</span>' : '')],
-      ['Previous month' + (P.prevMonth ? ' (' + esc(P.prevMonth) + ')' : ''), prevA != null ? pc(prevA) + ' aged' + (ag.a != null ? ' <span class="' + (ag.a <= prevA ? 'good' : 'bad') + '">' + (ag.a <= prevA ? '\u25bc ' : '\u25b2 ') + Math.abs((ag.a - prevA) * 100).toFixed(1) + ' pts</span>' : '') : '<span class="dim">Not added</span>'],
-      ['Score', '<b>' + pc(ag.s, 1) + '</b> <span class="dim">of ' + pc(wA) + '</span>']
-    ];
-    h += '<section><h2>Aged stock</h2><table class="prm"><tbody>' + prm.map(function (r) { return '<tr><th>' + r[0] + '</th><td>' + r[1] + '</td></tr>'; }).join('') + '</tbody></table></section>';
+    var wA = (P.weights.full || {}).aged || 0, prevA = U.prev && U.prev.a.aged != null ? U.prev.a.aged : null, hasPrev = !!P.prevMonth;
+    var clearN = ag.stock && ag.a > ag.t ? Math.ceil(ag.units - ag.t * ag.stock) : 0;
+    h += '<section><h2>Stock KPI</h2><div class="tw"><table class="kpi kst"><thead><tr><th>KPI</th><th class="n">Total stock</th><th class="n hm">Aged</th><th class="n">Aged %</th><th class="n hm">Target</th><th class="n">Achieved</th>' +
+      (hasPrev ? '<th class="n hm">' + esc(P.prevMonth) + '</th>' : '') + '<th class="n">Score</th></tr></thead><tbody>' +
+      '<tr><td>Aged stock<span class="sub">over ' + P.agedDays + ' days in trade</span></td>' +
+      '<td class="n">' + n0(ag.stock) + '</td><td class="n hm">' + n0(ag.units) + '</td><td class="n"><b class="' + sa + '">' + pc(ag.a) + '</b></td>' +
+      '<td class="n hm">' + pc(ag.t) + ' or less</td>' +
+      '<td class="n ' + sa + '">' + (ag.a == null ? '–' : ag.a <= ag.t ? 'Within<span class="lg"> target</span>' : 'Above<span class="lg"> target</span>') + '</td>' +
+      (hasPrev ? '<td class="n hm dim">' + (prevA != null ? pc(prevA) : '–') + '</td>' : '') +
+      '<td class="n"><b>' + pc(ag.s, 1) + '</b> <span class="dim hm">of ' + pc(wA) + '</span></td></tr>' +
+      '</tbody></table></div>' +
+      (ag.stock ? '<p class="pace">' + (clearN ? 'Clear about <b>' + n0(clearN) + '</b> aged devices (sell, move or return) to get within ' + pc(ag.t) + '. ' : 'Aged stock is within target. ') +
+        n0(ag.stock - (ag.units || 0)) + ' devices are within ' + P.agedDays + ' days' + (P.stockAsAt ? ', stock as at ' + dmy(P.stockAsAt) : '') + '.' +
+        (prevA != null && ag.a != null ? ' Aged share is ' + (ag.a <= prevA ? '<span class="good">down ' : '<span class="bad">up ') + Math.abs((ag.a - prevA) * 100).toFixed(1) + ' points</span> on ' + esc(P.prevMonth) + '.' : '') + '</p>' : '') +
+      '</section>';
     // by model
     var mm = {};
     terrs(U).forEach(function (t) { ((P.stockModel || {})[t.name] || []).forEach(function (x) { var e = mm[x[0]] || (mm[x[0]] = { name: x[0], n: 0, aged: 0 }); e.n += x[1]; e.aged += x[2]; }); });
